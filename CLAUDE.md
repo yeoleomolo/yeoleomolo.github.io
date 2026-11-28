@@ -12,9 +12,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `index.html` — 현재 임시 랜딩 페이지("Loading.. / under destruction"). `assets/icon/*.png` 아이콘이 떠다니며, CSS/JS는 인라인이다.
 - `telgrm/notice.html` — 제3회 정기공연(2027-02-24) 안내 페이지. 텔레그램/카카오톡 링크 미리보기를 위한 OG/Twitter 메타 태그와 `og-notice.png`가 있다(`noindex`). 메타 태그의 절대 URL이 `yeoleomolo.github.io/telgrm/...`을 가리키므로 파일 이름을 바꾸면 함께 수정해야 한다. 최근 커밋은 대부분 이 페이지의 연습 자료 링크/문구 수정이다.
-- `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽어 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
+- `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽으므로 파일을 직접 열면(`file://`) 동작하지 않고, 미리보기는 `python3 -m http.server`로만 가능하다. 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
 - `data/tracks.json` — **자동 생성 파일, 직접 수정 금지.** 구글드라이브 날짜 폴더의 mp3 목록(파일 메타데이터만, mp3 자체는 저장소에 두지 않는다). `data/song-aliases.json`은 파일명 곡명을 공식 곡명으로 맞추는 별칭표(직접 수정 가능).
-- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `*.test.mjs`(`node --test scripts/`). 외부 의존성 없이 Node 20의 `fetch`만 쓴다.
+- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `*.test.mjs`(`node --test scripts/`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
 - `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`를 돌려 `data/tracks.json`이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).

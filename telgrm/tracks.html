@@ -189,6 +189,12 @@ fetch("../data/tracks.json", { cache: "no-cache" })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(data => {
     DATA = data;
+    if (!data.tracks.length) { // 목록 자체가 비어 있음 (필터 결과 0개와 구분)
+      $("asof").textContent = "";
+      document.querySelectorAll(".group").forEach(g => g.style.display = "none");
+      $("out").innerHTML = `<div class="empty">아직 등록된 음원이 없습니다.</div>`;
+      return;
+    }
     DATES = [...new Set(data.tracks.map(t => t.date))].sort().reverse();
     // 곡 순서: 최근 연습한 곡 먼저, "발성"은 맨 끝
     const last = {};

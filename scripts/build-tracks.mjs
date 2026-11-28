@@ -79,10 +79,12 @@ export async function buildTracks(source, aliases = {}, now = new Date()) {
   const tracks = [];
   const unparsed = [];
   const warnings = [];
+  const folders = await source.listFolders();
+  const skippedFolders = [];
 
-  for (const folder of await source.listFolders()) {
+  for (const folder of folders) {
     // 날짜 폴더(YYMMDD)가 아니면 건너뛴다.
-    if (!/^\d{6}$/.test(folder.name)) continue;
+    if (!/^\d{6}$/.test(folder.name)) { skippedFolders.push(folder.name); continue; }
     const folderDate = `20${folder.name.slice(0, 2)}-${folder.name.slice(2, 4)}-${folder.name.slice(4, 6)}`;
 
     for (const f of await source.listMp3s(folder.id)) {
@@ -98,7 +100,10 @@ export async function buildTracks(source, aliases = {}, now = new Date()) {
   }
 
   tracks.sort((a, b) => a.date.localeCompare(b.date) || a.track - b.track);
-  return { generatedAt: now.toISOString(), tracks, unparsed, warnings };
+  return {
+    generatedAt: now.toISOString(), tracks, unparsed, warnings,
+    folderStats: { total: folders.length, dated: folders.length - skippedFolders.length, skipped: skippedFolders },
+  };
 }
 
 // ---- 실행 ----
@@ -108,7 +113,7 @@ async function main() {
   const aliases = JSON.parse(await readFile(path.join(ROOT, 'data/song-aliases.json'), 'utf8'));
   const auth = await makeAuth(process.env);
 
-  const { warnings, ...result } = await buildTracks(driveSource(auth, rootId), aliases);
+  const { warnings, folderStats, ...result } = await buildTracks(driveSource(auth, rootId), aliases);
   await mkdir(path.join(ROOT, 'data'), { recursive: true });
   await writeFile(path.join(ROOT, 'data/tracks.json'), JSON.stringify(result, null, 2) + '\n');
 
@@ -117,6 +122,7 @@ async function main() {
   for (const t of result.tracks) byDate[t.date] = (byDate[t.date] || 0) + 1;
   const lines = [
     `## 수업음원 목록 갱신`,
+    `- 루트 아래 폴더 ${folderStats.total}개, 날짜 폴더 ${folderStats.dated}개, 건너뜀 ${folderStats.skipped.length}개${folderStats.skipped.length ? ` (${folderStats.skipped.join(', ')})` : ''}`,
     `- 전체 ${result.tracks.length}곡, 파싱 실패 ${result.unparsed.length}건`,
     ...Object.entries(byDate).map(([d, n]) => `- ${d}: ${n}개`),
     ...(result.unparsed.length ? ['', '### 파싱 실패', ...result.unparsed.map((u) => `- ${u.folder}/${u.file}`)] : []),

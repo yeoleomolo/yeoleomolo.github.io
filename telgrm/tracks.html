@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여러모로 합창단 · 수업음원</title>
+<meta name="description" content="여러모로 합창단 수업음원 — 곡·성부·날짜·마디별로 찾아 듣기">
+<!-- 텔레그램·카카오톡 링크 미리보기용 -->
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://yeoleomolo.github.io/telgrm/tracks.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yeoleomolo.github.io/telgrm/tracks.html">
+<meta property="og:image" content="https://yeoleomolo.github.io/telgrm/og-notice.png?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#8a3b2e">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<meta property="og:title" content="여러모로 합창단 · 수업음원">
+<meta property="og:description" content="수업음원을 곡 · 성부 · 날짜 · 마디별로 찾아 들으세요">
+<style>
+  :root{
+    --bg:#f7f3ec; --card:#fffdf9; --ink:#2b2622; --muted:#7a7068;
+    --accent:#8a3b2e; --accent-soft:#f3e3dc; --line:#e6ddd1;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    line-height:1.6;-webkit-text-size-adjust:100%}
+  a{color:inherit}
+  .wrap{max-width:720px;margin:0 auto;padding:0 18px 56px}
+
+  header{padding:36px 0 22px;border-bottom:1px solid var(--line);margin-bottom:22px}
+  .brand img{display:block;width:72px;height:72px;margin:0 0 10px -4px}
+  .eyebrow{font-size:13px;letter-spacing:.12em;color:var(--accent);font-weight:700}
+  h1{font-size:28px;line-height:1.3;margin:4px 0 6px;font-weight:800;letter-spacing:-.02em}
+  .asof{font-size:12px;color:var(--muted)}
+
+  .group{margin-bottom:18px}
+  .group>.lbl{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .seg,.chips{display:flex;flex-wrap:wrap;gap:6px}
+  button.opt{font:inherit;font-size:14px;cursor:pointer;background:var(--card);color:var(--ink);
+    border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:36px}
+  button.opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  input.bar{font:inherit;font-size:16px;width:100%;max-width:200px;padding:8px 12px;
+    border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+
+  .day{margin:22px 0 8px;font-weight:800;font-size:16px}
+  .list{display:grid;gap:8px}
+  .trk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;text-decoration:none;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+    transition:border-color .15s}
+  .trk:hover,.trk:active{border-color:var(--accent)}
+  .no{font-weight:800;color:var(--muted);min-width:1.6em}
+  .nm{font-size:14px}
+  .b{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
+  .b.part{background:var(--accent);color:#fff}
+  .b.kind{background:#eee8dd;color:var(--muted)}
+  .play{margin-left:auto;color:var(--accent);flex:none}
+  .empty{color:var(--muted);font-size:14px;padding:18px 0}
+  .err{background:#fff6f2;border:1px solid #efcdbf;border-radius:12px;padding:14px;font-size:14px}
+
+  .folder{display:block;text-align:center;text-decoration:none;margin-top:28px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;font-weight:700}
+  footer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:28px;padding-top:16px;
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><img src="logo.png" alt="여러모로 로고" width="72" height="72"><div class="eyebrow">여러모로 합창단</div></div>
+    <h1>수업음원</h1>
+    <div class="asof" id="asof"></div>
+  </header>
+
+  <div class="group">
+    <div class="lbl">내 성부</div>
+    <div class="seg" id="parts"></div>
+  </div>
+
+  <div class="group">
+    <div class="lbl">보기</div>
+    <div class="seg" id="views"></div>
+  </div>
+
+  <div class="group" id="pick"></div>
+
+  <div class="group" id="barBox">
+    <div class="lbl">마디 검색</div>
+    <input class="bar" id="bar" type="number" inputmode="numeric" min="1" placeholder="예: 25">
+  </div>
+
+  <div id="out"></div>
+
+  <a class="folder" href="https://bit.ly/yeoreo-01" target="_blank" rel="noopener">📁 전체 폴더 열기 (구글드라이브)</a>
+
+  <footer><span>여러모로 합창단 운영진</span><a href="notice.html">← 공지로 돌아가기</a></footer>
+</div>
+
+<script>
+const PARTS = ["전체","S","A","T","B"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DOW = ["일","월","화","수","목","금","토"];
+const fmtDate = s => { const [y,m,d] = s.split("-").map(Number); return `${m}월 ${d}일(${DOW[new Date(y,m-1,d).getDay()]})`; };
+
+// 상태: URL 해시(#song=편지&part=B&date=2026-11-11&bar=25)가 우선, 성부는 localStorage 보조
+const st = { view:"song", song:"", date:"", part:"전체", bar:"" };
+try { const p = localStorage.getItem("tracks.part"); if (PARTS.includes(p)) st.part = p; } catch(e) {}
+(function readHash(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("part") && PARTS.includes(h.get("part"))) st.part = h.get("part");
+  if (h.get("song")) { st.song = h.get("song"); st.view = "song"; }
+  if (h.get("date")) { st.date = h.get("date"); st.view = "date"; }
+  if (h.get("bar")) st.bar = h.get("bar");
+})();
+function writeHash(){
+  const h = new URLSearchParams();
+  if (st.view === "song" && st.song) h.set("song", st.song);
+  if (st.view === "date" && st.date) h.set("date", st.date);
+  if (st.part !== "전체") h.set("part", st.part);
+  if (st.view === "song" && st.bar) h.set("bar", st.bar);
+  history.replaceState(null, "", location.pathname + (h.toString() ? "#" + h : ""));
+}
+
+let DATA = { tracks: [] }, SONGS = [], DATES = [];
+
+const visible = t => (st.part === "전체" || !t.parts || t.parts.includes(st.part));
+const hasBar = t => { const n = Number(st.bar); return !st.bar || (t.bars && t.bars[0] <= n && n <= t.bars[1]); };
+
+function trackRow(t, withDate){
+  const bar = t.bars ? `<span class="b">${t.bars[0]}–${t.bars[1]}마디</span>` : "";
+  const part = t.parts ? `<span class="b part">${esc(t.parts)}</span>` : "";
+  const kind = t.kind ? `<span class="b kind">${esc(t.kind)}</span>` : "";
+  const name = withDate ? esc(t.song) : "";
+  return `<a class="trk" href="${esc(t.url)}" target="_blank" rel="noopener">
+    <span class="no">${String(t.track).padStart(2,"0")}</span>${name ? `<span class="nm">${name}</span>` : ""}${bar}${part}${kind}<span class="play">▶</span></a>`;
+}
+
+function chips(items, current, key, label){
+  return `<div class="lbl">${label}</div><div class="chips">${items.map(([v, text]) =>
+    `<button type="button" class="opt" data-${key}="${esc(v)}" aria-pressed="${v === current}">${esc(text)}</button>`).join("")}</div>`;
+}
+
+function render(){
+  $("parts").innerHTML = PARTS.map(p => `<button type="button" class="opt" data-part="${p}" aria-pressed="${p === st.part}">${p}</button>`).join("");
+  $("views").innerHTML = [["song","곡별"],["date","날짜별"]].map(([v,t]) =>
+    `<button type="button" class="opt" data-view="${v}" aria-pressed="${v === st.view}">${t}</button>`).join("");
+  $("barBox").style.display = st.view === "song" ? "" : "none";
+  $("bar").value = st.bar;
+
+  const out = $("out");
+  if (st.view === "song") {
+    if (!SONGS.includes(st.song)) st.song = SONGS[0] || "";
+    $("pick").innerHTML = chips(SONGS.map(s => [s, s]), st.song, "song", "곡");
+    const rows = DATA.tracks.filter(t => t.song === st.song && visible(t) && hasBar(t));
+    const byDate = {};
+    rows.forEach(t => (byDate[t.date] = byDate[t.date] || []).push(t));
+    const ds = Object.keys(byDate).sort().reverse(); // 최신 날짜 위
+    out.innerHTML = ds.length ? ds.map(d => `<div class="day">${fmtDate(d)}</div><div class="list">${
+      byDate[d].sort((a,b) => a.track - b.track).map(t => trackRow(t, false)).join("")}</div>`).join("")
+      : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`;
+  } else {
+    if (!DATES.includes(st.date)) st.date = DATES[0] || "";
+    $("pick").innerHTML = chips(DATES.map(d => [d, fmtDate(d)]), st.date, "date", "날짜");
+    const rows = DATA.tracks.filter(t => t.date === st.date && visible(t)).sort((a,b) => a.track - b.track);
+    out.innerHTML = rows.length ? `<div class="list">${rows.map(t => trackRow(t, true)).join("")}</div>`
+      : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`;
+  }
+  writeHash();
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button.opt"); if (!b) return;
+  const d = b.dataset;
+  if (d.part) { st.part = d.part; try { localStorage.setItem("tracks.part", st.part); } catch(e) {} }
+  if (d.view) st.view = d.view;
+  if (d.song) st.song = d.song;
+  if (d.date) st.date = d.date;
+  render();
+});
+$("bar").addEventListener("input", e => { st.bar = e.target.value.trim(); render(); });
+
+fetch("../data/tracks.json", { cache: "no-cache" })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(data => {
+    DATA = data;
+    DATES = [...new Set(data.tracks.map(t => t.date))].sort().reverse();
+    // 곡 순서: 최근 연습한 곡 먼저, "발성"은 맨 끝
+    const last = {};
+    data.tracks.forEach(t => { if (!(last[t.song] >= t.date)) last[t.song] = t.date; });
+    SONGS = Object.keys(last).sort((a,b) => (a === "발성") - (b === "발성") || last[b].localeCompare(last[a]) || a.localeCompare(b, "ko"));
+    const g = new Date(data.generatedAt);
+    $("asof").textContent = isNaN(g) ? "" : `목록 기준: ${g.toLocaleString("ko-KR", {timeZone:"Asia/Seoul", dateStyle:"medium", timeStyle:"short"})}`;
+    render();
+  })
+  .catch(() => {
+    $("out").innerHTML = `<div class="err">음원 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>`;
+  });
+</script>
+</body>
+</html>

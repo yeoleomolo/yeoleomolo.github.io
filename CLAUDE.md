@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 개요
 
-여러모로 합창단(Yeoleomolo Chorus)의 정적 GitHub Pages 사이트로, https://yeoleomolo.github.io 에서 서비스된다. 빌드 시스템, 패키지 매니저, 린터, 테스트가 없다. HTML/CSS/JS를 직접 수정하고, 브라우저로 파일을 열거나 `python3 -m http.server`로 미리 본다. `main`에 푸시하면 배포된다.
+여러모로 합창단(Yeoleomolo Chorus)의 정적 GitHub Pages 사이트로, https://yeoleomolo.github.io 에서 서비스된다. 사이트 자체는 빌드 시스템·패키지 매니저·린터 없이 HTML/CSS/JS를 직접 수정하고, 브라우저로 파일을 열거나 `python3 -m http.server`로 미리 본다. `main`에 푸시하면 배포된다. 단, 수업음원 목록(`data/tracks.json`)만은 Node 스크립트와 GitHub Actions로 자동 생성하며, 이 부분에는 테스트가 있다(`node --test scripts/`).
 
 ## 구조
 
@@ -12,6 +12,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `index.html` — 현재 임시 랜딩 페이지("Loading.. / under destruction"). `assets/icon/*.png` 아이콘이 떠다니며, CSS/JS는 인라인이다.
 - `telgrm/notice.html` — 제3회 정기공연(2027-02-24) 안내 페이지. 텔레그램/카카오톡 링크 미리보기를 위한 OG/Twitter 메타 태그와 `og-notice.png`가 있다(`noindex`). 메타 태그의 절대 URL이 `yeoleomolo.github.io/telgrm/...`을 가리키므로 파일 이름을 바꾸면 함께 수정해야 한다. 최근 커밋은 대부분 이 페이지의 연습 자료 링크/문구 수정이다.
+- `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽어 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
+- `data/tracks.json` — **자동 생성 파일, 직접 수정 금지.** 구글드라이브 날짜 폴더의 mp3 목록(파일 메타데이터만, mp3 자체는 저장소에 두지 않는다). `data/song-aliases.json`은 파일명 곡명을 공식 곡명으로 맞추는 별칭표(직접 수정 가능).
+- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `*.test.mjs`(`node --test scripts/`). 외부 의존성 없이 Node 20의 `fetch`만 쓴다.
+- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`를 돌려 `data/tracks.json`이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).
 - `book/TheGobalForest/` — 책 관련 독립 페이지들(디렉터리 이름의 철자에 주의).
@@ -22,6 +26,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 콘텐츠는 한국어(`lang="ko"`)이며, 폰트는 Google Fonts 또는 시스템 한글 폰트 스택을 사용한다.
 - 공용 이미지는 `assets/img`, `assets/icon`에 두고, 페이지 전용 이미지는 해당 페이지 옆에 둔다.
+
+## 수업음원 파일명 규칙
+
+`트랙번호.날짜(YMMDD).곡명[(시작마디-끝마디)][성부][.종류][.성부].mp3` — 예: `03.61111.편지(22-40)TB.mp3`
+
+- 날짜는 연도 끝 1자리 + MMDD(`61111` → 2026-11-11), 6자리(YYMMDD)도 허용한다.
+- 성부는 `S` `A` `T` `B` 조합이며 없으면 공통 트랙이다. 곡명에는 `.` `(` `)`를 쓰지 않는다.
+- 정규식에 대소문자 무시(`/i`)를 쓰지 않는다(영문 곡명 끝 소문자가 성부로 잘린다). 자세한 사양은 `docs/requests/REQ-tracks.md`.
 
 ## 프로젝트 규칙
 

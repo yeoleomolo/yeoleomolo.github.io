@@ -86,6 +86,7 @@
   .row .kind.special{color:var(--accent);font-weight:700}
   .row .songs{font-size:14px}
   .row .empty{font-size:13px;color:var(--muted)}
+  .row .tlink{display:inline-block;margin-top:6px;font-size:13px;color:var(--accent);font-weight:700;text-decoration:none}
   .toggle{margin-top:10px;font-size:13px;color:var(--muted);background:none;border:0;
     text-decoration:underline;cursor:pointer;padding:0}
 
@@ -131,6 +132,9 @@
   <section>
     <h2>연습 자료</h2>
     <div class="links">
+      <a class="link" href="tracks.html">
+        <div><div class="t">🎧 수업음원</div><div class="d">곡 · 성부 · 날짜 · 마디별로 찾아 듣기</div></div><span class="arrow">→</span>
+      </a>
       <a class="link" href="https://bit.ly/yeoreo-class" target="_blank" rel="noopener">
         <div><div class="t">🎧 연습음원(텔레그램)</div><div class="d">일별 연습 음원</div></div><span class="arrow">→</span>
       </a>
@@ -260,9 +264,11 @@ function renderSched(){
     const body = s.concert ? `<div class="songs">오후 7시 30분 · 로데 아트센터</div>`
       : list.length ? `<div class="songs">${list.join(" · ")}</div>`
       : `<div class="empty">연습곡 미표기 — 구글시트 확인</div>`;
+    // 오늘까지 지난 연습에는 그날 음원 링크를 붙인다
+    const tlink = !s.concert && parse(s.d) <= today ? `<a class="tlink" href="tracks.html#date=${s.d}">🎧 이날 음원</a>` : "";
     return `<div class="row${past?" past":""}${i===nextIdx?" is-next":""}">
       <div><div class="when">${fmt(s.d)}</div>
-      <div class="kind${s.special?" special":""}">${s.name}</div></div>${body}</div>`;
+      <div class="kind${s.special?" special":""}">${s.name}</div></div><div>${body}${tlink}</div></div>`;
   }).join("");
   const pastCount = nextIdx === -1 ? SESSIONS.length : nextIdx;
   const btn = document.getElementById("togglePast");

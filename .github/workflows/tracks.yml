@@ -1,0 +1,50 @@
+name: 수업음원 목록 갱신
+
+on:
+  schedule:
+    - cron: '0 21 * * *' # 매일 KST 06:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tracks
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 파서 테스트
+        run: node --test scripts/
+
+      - name: 목록 생성
+        env:
+          DRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_ROOT_FOLDER_ID }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: node scripts/build-tracks.mjs
+
+      - name: 변경 시에만 커밋·푸시
+        run: |
+          # generatedAt 만 바뀐 경우는 변경으로 보지 않는다.
+          if git cat-file -e HEAD:data/tracks.json 2>/dev/null; then
+            old=$(git show HEAD:data/tracks.json | jq 'del(.generatedAt)')
+            new=$(jq 'del(.generatedAt)' data/tracks.json)
+            if [ "$old" = "$new" ]; then
+              echo "변경 없음"
+              exit 0
+            fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/tracks.json
+          git commit -m "수정: 수업음원 목록 자동 갱신 ($(TZ=Asia/Seoul date +%F))"
+          git push

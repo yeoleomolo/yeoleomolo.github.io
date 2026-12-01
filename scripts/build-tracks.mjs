@@ -86,14 +86,14 @@ export async function buildTracks(source, { aliases = {}, categories = {}, exclu
 
   for (const folder of folders) {
     // 명시적 제외 폴더는 수집하지 않고 unparsed에도 넣지 않는다.
-    if (excludeFolders.includes(folder.name)) { excluded.push(folder.name); continue; }
+    if (excludeFolders.map((n) => n.normalize('NFC')).includes(folder.name.normalize('NFC'))) { excluded.push(folder.name); continue; }
     // 날짜 폴더(YYMMDD)가 아니면 건너뛴다.
     const folderDate = folderToDate(folder.name);
     if (!folderDate) { skippedFolders.push(folder.name); continue; }
 
     for (const f of await source.listMp3s(folder.id)) {
       // 무시 목록에 있는 파일은 파싱하지 않고 건수만 센다.
-      if (ignoreFiles.includes(f.name)) { ignored.push(`${folder.name}/${f.name}`); continue; }
+      if (ignoreFiles.map((n) => n.normalize('NFC')).includes(f.name.normalize('NFC'))) { ignored.push(`${folder.name}/${f.name}`); continue; }
       const p = parseFile(f.name, { aliases, categories, folderDate });
       if (!p) { unparsed.push({ file: f.name, folder: folder.name }); continue; }
       if (!p.dateFromFolder && p.date !== folderDate) warnings.push(`날짜 불일치: ${folder.name}/${f.name} (파일 ${p.date})`);

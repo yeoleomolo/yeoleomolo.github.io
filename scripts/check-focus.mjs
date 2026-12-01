@@ -8,8 +8,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // 한 줄에 한 곡. '#'으로 시작하는 줄과 빈 줄은 무시, 앞뒤 공백 제거, 별칭은 공식 곡명으로 변환, 중복 제거
 export function parseFocus(text, aliases = {}) {
-  const names = (text ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  return [...new Set(names.map((n) => aliases[n] ?? n))];
+  const names = (text ?? '').split(/\r?\n/).map((l) => l.trim().normalize('NFC')).filter((l) => l && !l.startsWith('#'));
+  const al = Object.fromEntries(Object.entries(aliases).map(([k, v]) => [k.normalize('NFC'), v.normalize('NFC')]));
+  return [...new Set(names.map((n) => al[n] ?? n))];
 }
 
 // 음원이 없는 집중노래 목록

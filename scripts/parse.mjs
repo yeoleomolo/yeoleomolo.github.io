@@ -38,8 +38,11 @@ export function toVoices(parts) {
 // 파싱 실패 시 null 반환
 // opts: { aliases, categories, folderDate } — folderDate는 파일명에 날짜가 없을 때 채운다.
 export function parseFile(name, { aliases = {}, categories = {}, folderDate = null } = {}) {
+  // 맥에서 올린 파일명은 한글이 분해형(NFD)일 수 있다. 별칭·곡명과 비교되도록 조합형(NFC)으로 통일한다.
+  aliases = Object.fromEntries(Object.entries(aliases).map(([k, v]) => [k.normalize('NFC'), v.normalize('NFC')]));
+  categories = Object.fromEntries(Object.entries(categories).map(([k, v]) => [k.normalize('NFC'), v]));
   // 곡명 뒤의 말줄임(..)과 마디 앞의 점은 정리한다. 예: 희망을만드는..(47-50) → 희망을만드는(47-50)
-  const norm = name.replace(/\.{2,}/g, '.').replace(/\.(?=\()/g, '');
+  const norm = name.normalize('NFC').replace(/\.{2,}/g, '.').replace(/\.(?=\()/g, '');
   const m = RX.exec(norm);
   if (!m) return null;
   const g = m.groups;
@@ -59,8 +62,9 @@ export function parseFile(name, { aliases = {}, categories = {}, folderDate = nu
     category: categories[song] ?? 'song',
     bars: g.b1 ? [Number(g.b1), Number(g.b2)] : null,
     barsEndIsFinal: Boolean(g.fin),
-    // 완창: (F) 표기, 또는 1마디부터 곡의 마지막 마디까지(1-N*)
-    full: Boolean(g.full) || (g.b1 !== undefined && Number(g.b1) === 1 && Boolean(g.fin)),
+    // 완창: (F) 표기, 또는 1마디부터 곡의 마지막 마디까지(1-N*). 단 종류(해설·악상해설 등)가 붙은 트랙은 제외한다.
+    // (종류가 '완창'인 파일은 완창 표시이므로 허용)
+    full: (Boolean(g.full) || (g.b1 !== undefined && Number(g.b1) === 1 && Boolean(g.fin))) && (!g.kind || g.kind === '완창'),
     parts: parts || null,
     voices,
     divisi,

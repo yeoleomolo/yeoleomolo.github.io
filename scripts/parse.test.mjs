@@ -155,8 +155,28 @@ test('1마디에서 시작하지 않거나 *가 없으면 완창 아님', () => 
   assert.equal(P('01.61111.발성.mp3').full, false);
 });
 
-test('(F) 뒤 종류·성부도 인식', () => {
+test('(F) 뒤 종류·성부도 인식 (종류가 있으면 완창은 아님)', () => {
   const r = P('15.61111.편지(F).해설.B.mp3');
-  assert.deepEqual([r.full, r.kind, r.voices], [true, '해설', ['B']]);
+  assert.deepEqual([r.full, r.kind, r.voices], [false, '해설', ['B']]);
   assert.equal(P('16.61111.편지(F).mp3').parts, null);
+});
+
+test('종류가 붙은 트랙은 완창에서 제외 (해설·악상해설·발성 등)', () => {
+  assert.equal(P('18.60318.언제까지나(01-38*)SATB.해설.mp3', '2026-03-18').full, false);
+  assert.equal(P('19.60318.언제까지나(01-38*)SATB.악상해설.mp3', '2026-03-18').full, false);
+  assert.equal(P('20.60318.편지(F).해설.mp3').full, false);
+  assert.equal(P('21.60318.편지(F).해설.B.mp3').full, false);
+});
+
+test('종류 없는 (1-N*)·(F)는 계속 완창, 종류 "완창" 표기도 허용', () => {
+  assert.equal(P('18.60318.언제까지나(01-38*)SATB.mp3', '2026-03-18').full, true);
+  assert.equal(P('22.60211.군청(01-98*)SATB.완창.mp3').full, true);
+});
+
+test('분해형(NFD) 한글 파일명도 조합형(NFC) 곡명·별칭과 맞음', () => {
+  const nfd = '03.61111.오래된가을(22-40)TB.mp3'.normalize('NFD');
+  const r = parseFile(nfd, { aliases: { 오래된가을: '오래된 가을' } });
+  assert.equal(r.song, '오래된 가을');
+  assert.equal(r.song, r.song.normalize('NFC'));
+  assert.equal(parseFile('01.61111.발성.mp3'.normalize('NFD'), { categories: { 발성: 'warmup' } }).category, 'warmup');
 });

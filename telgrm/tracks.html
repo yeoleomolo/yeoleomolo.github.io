@@ -124,6 +124,8 @@ const PARTS = ["전체","S","S2","A","T","B"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const DOW = ["일","월","화","수","목","금","토"];
+// 연도 포함 표기: 2026.11.11 (수) — 곡별·완창 보기에서 쓴다
+const fmtDateY = s => { const [y,m,d] = s.split("-").map(Number); return `${y}.${String(m).padStart(2,"0")}.${String(d).padStart(2,"0")} (${DOW[new Date(y,m-1,d).getDay()]})`; };
 const fmtDate = s => { const [y,m,d] = s.split("-").map(Number); return `${m}월 ${d}일(${DOW[new Date(y,m-1,d).getDay()]})`; };
 
 // 상태: URL 해시(#song=편지&part=B&date=2026-11-11&bar=25)가 우선, 성부는 localStorage 보조
@@ -199,7 +201,7 @@ function renderSongs(){
   rows.forEach(t => (byDate[t.date] = byDate[t.date] || []).push(t));
   const ds = Object.keys(byDate).sort().reverse(); // 최신 날짜 위
   $("out").innerHTML = !SONGS.includes(st.song) ? `<div class="empty">아직 음원이 없는 곡입니다.</div>`
-    : ds.length ? ds.map(d => `<div class="day">${fmtDate(d)}</div><div class="list">${
+    : ds.length ? ds.map(d => `<div class="day">${fmtDateY(d)}</div><div class="list">${
         byDate[d].sort(byTrack).map(t => trackRow(t, false)).join("")}</div>`).join("")
     : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`;
 }
@@ -232,7 +234,7 @@ function renderFull(){
   const latest = s => bySong[s].reduce((m, t) => t.date > m ? t.date : m, "");
   const songs = Object.keys(bySong).sort((a, b) => latest(b).localeCompare(latest(a)) || a.localeCompare(b, "ko"));
   $("out").innerHTML = songs.length ? songs.map(s => `<div class="day">${esc(s)}</div><div class="list">${
-      bySong[s].sort((a, b) => b.date.localeCompare(a.date) || byTrack(a, b)).map(t => trackRow(t, false, fmtDate(t.date))).join("")}</div>`).join("")
+      bySong[s].sort((a, b) => b.date.localeCompare(a.date) || byTrack(a, b)).map(t => trackRow(t, false, fmtDateY(t.date))).join("")}</div>`).join("")
     : `<div class="empty">조건에 맞는 완창 음원이 없습니다.</div>`;
 }
 
@@ -289,7 +291,7 @@ Promise.all([
 
     // 집중노래: 한 줄에 한 곡, '#' 줄·빈 줄 무시, 별칭은 공식 곡명으로 바꾼다
     let aliases = {}; try { aliases = JSON.parse(aliasTxt) || {}; } catch(e) {}
-    FOCUS = [...new Set((focusTxt || "").split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== "#").map(l => aliases[l] ?? l))];
+    FOCUS = [...new Set((focusTxt || "").split(/\r?\n/).map(l => l.trim().normalize("NFC")).filter(l => l && l[0] !== "#").map(l => aliases[l] ?? l))];
     open.focus = FOCUS.length > 0; open.all = FOCUS.length === 0;
     open.years = new Set([DATES[0].slice(0, 4)]); // 가장 최신 연도만 펼침
     // 해시 링크: 선택한 곡이 집중노래면 집중노래, 아니면 전체노래를 펼친다 / 선택한 날짜의 연도를 펼친다

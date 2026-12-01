@@ -102,7 +102,7 @@
 </div>
 
 <script>
-const PARTS = ["전체","S","A","T","B"];
+const PARTS = ["전체","S","S2","A","T","B"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const DOW = ["일","월","화","수","목","금","토"];
@@ -127,18 +127,26 @@ function writeHash(){
   history.replaceState(null, "", location.pathname + (h.toString() ? "#" + h : ""));
 }
 
-let DATA = { tracks: [] }, SONGS = [], DATES = [];
+let DATA = { tracks: [] }, SONGS = [], DATES = [], CAT = {};
 
-const visible = t => (st.part === "전체" || !t.parts || t.parts.includes(st.part));
+// 성부 필터: voices 기준. S = 1st(및 분할 없는) 소프라노(S1 포함), S2 = 2nd 소프라노. 성부 없는 공통 트랙은 항상 표시.
+const visible = t => {
+  if (st.part === "전체" || !t.voices) return true;
+  return t.voices.includes(st.part === "S" ? "S1" : st.part);
+};
+// 배지 표기: SS → S1·S2, 2ndS/S2 → S2, 그 외 원래 표기
+const partLabel = p => p === "SS" ? "S1·S2" : (p === "2ndS" || p === "S2") ? "S2" : p;
+const trackNo = t => t.track == null ? "–" : String(t.track).padStart(2, "0");
+const byTrack = (a, b) => (a.track ?? Infinity) - (b.track ?? Infinity) || a.file.localeCompare(b.file, "ko"); // 번호 없는 트랙은 맨 끝
 const hasBar = t => { const n = Number(st.bar); return !st.bar || (t.bars && t.bars[0] <= n && n <= t.bars[1]); };
 
 function trackRow(t, withDate){
-  const bar = t.bars ? `<span class="b">${t.bars[0]}–${t.bars[1]}마디</span>` : "";
-  const part = t.parts ? `<span class="b part">${esc(t.parts)}</span>` : "";
+  const bar = t.bars ? `<span class="b">${t.bars[0]}–${t.bars[1]}마디${t.barsEndIsFinal ? " (끝)" : ""}</span>` : "";
+  const part = t.parts ? `<span class="b part">${esc(partLabel(t.parts))}</span>` : "";
   const kind = t.kind ? `<span class="b kind">${esc(t.kind)}</span>` : "";
   const name = withDate ? esc(t.song) : "";
   return `<a class="trk" href="${esc(t.url)}" target="_blank" rel="noopener">
-    <span class="no">${String(t.track).padStart(2,"0")}</span>${name ? `<span class="nm">${name}</span>` : ""}${bar}${part}${kind}<span class="play">▶</span></a>`;
+    <span class="no">${trackNo(t)}</span>${name ? `<span class="nm">${name}</span>` : ""}${bar}${part}${kind}<span class="play">▶</span></a>`;
 }
 
 function chips(items, current, key, label){
@@ -156,18 +164,18 @@ function render(){
   const out = $("out");
   if (st.view === "song") {
     if (!SONGS.includes(st.song)) st.song = SONGS[0] || "";
-    $("pick").innerHTML = chips(SONGS.map(s => [s, s]), st.song, "song", "곡");
+    $("pick").innerHTML = chips(SONGS.map(s => [s, CAT[s] === "episode" ? "🎬 " + s : s]), st.song, "song", "곡");
     const rows = DATA.tracks.filter(t => t.song === st.song && visible(t) && hasBar(t));
     const byDate = {};
     rows.forEach(t => (byDate[t.date] = byDate[t.date] || []).push(t));
     const ds = Object.keys(byDate).sort().reverse(); // 최신 날짜 위
     out.innerHTML = ds.length ? ds.map(d => `<div class="day">${fmtDate(d)}</div><div class="list">${
-      byDate[d].sort((a,b) => a.track - b.track).map(t => trackRow(t, false)).join("")}</div>`).join("")
+      byDate[d].sort(byTrack).map(t => trackRow(t, false)).join("")}</div>`).join("")
       : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`;
   } else {
     if (!DATES.includes(st.date)) st.date = DATES[0] || "";
     $("pick").innerHTML = chips(DATES.map(d => [d, fmtDate(d)]), st.date, "date", "날짜");
-    const rows = DATA.tracks.filter(t => t.date === st.date && visible(t)).sort((a,b) => a.track - b.track);
+    const rows = DATA.tracks.filter(t => t.date === st.date && visible(t)).sort(byTrack);
     out.innerHTML = rows.length ? `<div class="list">${rows.map(t => trackRow(t, true)).join("")}</div>`
       : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`;
   }
@@ -197,9 +205,10 @@ fetch("../data/tracks.json", { cache: "no-cache" })
     }
     DATES = [...new Set(data.tracks.map(t => t.date))].sort().reverse();
     // 곡 순서: 최근 연습한 곡 먼저, "발성"은 맨 끝
-    const last = {};
-    data.tracks.forEach(t => { if (!(last[t.song] >= t.date)) last[t.song] = t.date; });
-    SONGS = Object.keys(last).sort((a,b) => (a === "발성") - (b === "발성") || last[b].localeCompare(last[a]) || a.localeCompare(b, "ko"));
+    // category: song(일반 곡) → warmup(발성) → episode(Gagreel) 순으로 뒤에 둔다
+    const last = {}, RANK = { song: 0, warmup: 1, episode: 2 };
+    data.tracks.forEach(t => { CAT[t.song] = t.category || "song"; if (!(last[t.song] >= t.date)) last[t.song] = t.date; });
+    SONGS = Object.keys(last).sort((a,b) => (RANK[CAT[a]] ?? 0) - (RANK[CAT[b]] ?? 0) || last[b].localeCompare(last[a]) || a.localeCompare(b, "ko"));
     const g = new Date(data.generatedAt);
     $("asof").textContent = isNaN(g) ? "" : `목록 기준: ${g.toLocaleString("ko-KR", {timeZone:"Asia/Seoul", dateStyle:"medium", timeStyle:"short"})}`;
     render();

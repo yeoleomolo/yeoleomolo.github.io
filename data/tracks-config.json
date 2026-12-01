@@ -1,0 +1,13 @@
+{
+  "excludeFolders": [
+    "00.녹취원본"
+  ],
+  "categories": {
+    "발성": "warmup",
+    "Gagreel": "episode"
+  },
+  "ignoreFiles": [
+    "B.전체동선연습.mp3",
+    "A.전체노래연습.mp3"
+  ]
+}

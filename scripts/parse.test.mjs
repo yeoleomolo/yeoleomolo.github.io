@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFile } from './parse.mjs';
 
+// 기존 케이스는 원래 6개 필드만 비교한다 (새 필드는 아래 추가 테스트에서 검증)
+const base = (r) => r && { track: r.track, date: r.date, song: r.song, bars: r.bars, parts: r.parts, kind: r.kind };
+
 const D = '2026-11-11';
 // [파일명, track, song, bars, parts, kind]
 const CASES = [
@@ -26,7 +29,7 @@ const CASES = [
 
 for (const [file, track, song, bars, parts, kind] of CASES) {
   test(file, () => {
-    assert.deepEqual(parseFile(file), { track, date: D, song, bars, parts, kind });
+    assert.deepEqual(base(parseFile(file)), { track, date: D, song, bars, parts, kind });
   });
 }
 
@@ -40,11 +43,95 @@ test('영문 곡명 끝의 소문자는 성부로 잘리지 않음', () => {
 });
 
 test('별칭 적용', () => {
-  const r = parseFile('01.61111.Blowin in the Wind.mp3', { 'Blowin in the Wind': '공식명' });
+  const r = parseFile('01.61111.Blowin in the Wind.mp3', { aliases: { 'Blowin in the Wind': '공식명' } });
   assert.equal(r.song, '공식명');
 });
 
 test('파싱 실패는 null', () => {
   assert.equal(parseFile('메모.txt'), null);
   assert.equal(parseFile('녹음.mp3'), null);
+});
+
+// ---- 요청서 02: 파일명 규칙 확장 ----
+const CAT = { 발성: 'warmup', Gagreel: 'episode' };
+const P = (name, folderDate) => parseFile(name, { categories: CAT, folderDate });
+
+test('마지막 마디 표시 *: SATB', () => {
+  const r = P('21.61111.편지(61-65*)SATB.mp3');
+  assert.deepEqual([r.bars, r.barsEndIsFinal, r.voices], [[61, 65], true, ['S1', 'S2', 'A', 'T', 'B']]);
+});
+
+test('* 없으면 barsEndIsFinal=false', () => {
+  assert.equal(P('03.61111.편지(22-40)TB.mp3').barsEndIsFinal, false);
+});
+
+test('SS는 divisi', () => {
+  const r = P('22.61111.편지(61-65*)SS.mp3');
+  assert.deepEqual([r.barsEndIsFinal, r.voices, r.divisi], [true, ['S1', 'S2'], true]);
+});
+
+test('2ndS는 S2와 같음 (parts 원본은 유지)', () => {
+  const r = P('23.61111.편지(10-20)2ndS.mp3');
+  assert.deepEqual([r.parts, r.voices, r.divisi], ['2ndS', ['S2'], false]);
+});
+
+test('S2A', () => assert.deepEqual(P('24.61111.편지(10-20)S2A.mp3').voices, ['S2', 'A']));
+
+test('종류 뒤 성부: 해설.2ndS', () => {
+  const r = P('27.61111.편지.해설.2ndS.mp3');
+  assert.deepEqual([r.kind, r.voices], ['해설', ['S2']]);
+});
+
+test('S는 소프라노 전체(S1·S2)', () => assert.deepEqual(P('29.61111.Recuerdame(3-9)S.mp3').voices, ['S1', 'S2']));
+
+test('S1은 1st만, SATB divisi 아님', () => {
+  assert.deepEqual(P('01.61111.편지(1-2)S1.mp3').voices, ['S1']);
+  assert.equal(P('01.61111.편지(1-2)SATB.mp3').divisi, false);
+});
+
+test('Gagreel 표준 파일명', () => {
+  const r = P('25.61111.Gagreel.mp3');
+  assert.deepEqual([r.song, r.category, r.voices, r.track], ['Gagreel', 'episode', null, 25]);
+});
+
+test('Gagreel.mp3: 날짜는 폴더에서, 트랙번호 null', () => {
+  const r = P('Gagreel.mp3', '2026-11-11');
+  assert.deepEqual([r.track, r.date, r.category, r.dateFromFolder], [null, '2026-11-11', 'episode', true]);
+});
+
+test('날짜도 폴더도 없으면 실패', () => assert.equal(P('Gagreel.mp3'), null));
+
+test('발성은 warmup, 일반 곡은 song', () => {
+  assert.equal(P('01.61111.발성.mp3').category, 'warmup');
+  assert.equal(P('03.61111.편지(22-40)TB.mp3').category, 'song');
+});
+
+// 실제 드라이브에서 확인된 형식
+test('종류 다단계: .dim처리.해설', () => {
+  const r = P('45.61111.못잊어(51-52).dim처리.해설.mp3');
+  assert.deepEqual([r.song, r.bars, r.kind], ['못잊어', [51, 52], 'dim처리.해설']);
+});
+
+test('종류 다단계: .악상.해설, .Solo.분다', () => {
+  assert.equal(P('27.61111.오래된가을(73-97).악상.해설.mp3').kind, '악상.해설');
+  assert.equal(P('21.61104.오래된가을(01-16).Solo.분다.mp3').kind, 'Solo.분다');
+});
+
+test('곡명 뒤 점 + 마디: 편지.(16-46).호흡.체크포인트', () => {
+  const r = P('49.61021.편지.(16-46).호흡.체크포인트.mp3');
+  assert.deepEqual([r.song, r.bars, r.kind], ['편지', [16, 46], '호흡.체크포인트']);
+});
+
+test('말줄임 곡명: 희망을만드는..', () => {
+  const a = P('41.61021.희망을만드는..(47-50)SATB.mp3');
+  assert.deepEqual([a.song, a.bars, a.parts], ['희망을만드는', [47, 50], 'SATB']);
+  const b = P('39.61021.희망을만드는..FULL.mp3');
+  assert.deepEqual([b.song, b.kind], ['희망을만드는', 'FULL']);
+  const c = P('37.61021.희망을만드는..(01-03)S.체크포인트.mp3');
+  assert.deepEqual([c.song, c.parts, c.kind], ['희망을만드는', 'S', '체크포인트']);
+});
+
+test('번호·날짜 없는 일반 파일명은 실패 (특별 곡명만 허용)', () => {
+  assert.equal(P('녹음.mp3', '2026-11-11'), null);
+  assert.equal(P('편지.mp3', '2026-11-11'), null);
 });

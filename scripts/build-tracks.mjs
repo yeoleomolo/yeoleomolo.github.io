@@ -5,7 +5,7 @@ import { readFile, writeFile, mkdir, appendFile } from 'node:fs/promises';
 import { createSign } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { parseFile } from './parse.mjs';
+import { parseFile, folderToDate } from './parse.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -75,34 +75,41 @@ export function driveSource(auth, rootId) {
 }
 
 // ---- 빌드 (소스를 주입받아 테스트 가능) ----
-export async function buildTracks(source, aliases = {}, now = new Date()) {
+export async function buildTracks(source, { aliases = {}, categories = {}, excludeFolders = [], ignoreFiles = [] } = {}, now = new Date()) {
   const tracks = [];
   const unparsed = [];
   const warnings = [];
   const folders = await source.listFolders();
   const skippedFolders = [];
+  const excluded = [];
+  const ignored = []; // 명시적으로 무시한 파일 (unparsed에 넣지 않음)
 
   for (const folder of folders) {
+    // 명시적 제외 폴더는 수집하지 않고 unparsed에도 넣지 않는다.
+    if (excludeFolders.includes(folder.name)) { excluded.push(folder.name); continue; }
     // 날짜 폴더(YYMMDD)가 아니면 건너뛴다.
-    if (!/^\d{6}$/.test(folder.name)) { skippedFolders.push(folder.name); continue; }
-    const folderDate = `20${folder.name.slice(0, 2)}-${folder.name.slice(2, 4)}-${folder.name.slice(4, 6)}`;
+    const folderDate = folderToDate(folder.name);
+    if (!folderDate) { skippedFolders.push(folder.name); continue; }
 
     for (const f of await source.listMp3s(folder.id)) {
-      const p = parseFile(f.name, aliases);
+      // 무시 목록에 있는 파일은 파싱하지 않고 건수만 센다.
+      if (ignoreFiles.includes(f.name)) { ignored.push(`${folder.name}/${f.name}`); continue; }
+      const p = parseFile(f.name, { aliases, categories, folderDate });
       if (!p) { unparsed.push({ file: f.name, folder: folder.name }); continue; }
-      if (p.date !== folderDate) warnings.push(`날짜 불일치: ${folder.name}/${f.name} (파일 ${p.date})`);
+      if (!p.dateFromFolder && p.date !== folderDate) warnings.push(`날짜 불일치: ${folder.name}/${f.name} (파일 ${p.date})`);
       tracks.push({
-        id: f.id, file: f.name, date: p.date, track: p.track, song: p.song,
-        bars: p.bars, parts: p.parts, kind: p.kind,
+        id: f.id, file: f.name, date: p.date, track: p.track, song: p.song, category: p.category,
+        bars: p.bars, barsEndIsFinal: p.barsEndIsFinal, parts: p.parts, voices: p.voices, divisi: p.divisi, kind: p.kind,
         url: `https://drive.google.com/file/d/${f.id}/view`,
       });
     }
   }
 
-  tracks.sort((a, b) => a.date.localeCompare(b.date) || a.track - b.track);
+  // 같은 날짜에서는 트랙번호 순, 번호 없는 트랙(null)은 맨 끝
+  tracks.sort((a, b) => a.date.localeCompare(b.date) || (a.track ?? Infinity) - (b.track ?? Infinity));
   return {
-    generatedAt: now.toISOString(), tracks, unparsed, warnings,
-    folderStats: { total: folders.length, dated: folders.length - skippedFolders.length, skipped: skippedFolders },
+    generatedAt: now.toISOString(), tracks, unparsed, warnings, ignored,
+    folderStats: { total: folders.length, dated: folders.length - skippedFolders.length - excluded.length, skipped: skippedFolders, excluded },
   };
 }
 
@@ -111,9 +118,10 @@ async function main() {
   const rootId = process.env.DRIVE_ROOT_FOLDER_ID;
   if (!rootId) throw new Error('DRIVE_ROOT_FOLDER_ID 가 필요하다.');
   const aliases = JSON.parse(await readFile(path.join(ROOT, 'data/song-aliases.json'), 'utf8'));
+  const config = JSON.parse(await readFile(path.join(ROOT, 'data/tracks-config.json'), 'utf8'));
   const auth = await makeAuth(process.env);
 
-  const { warnings, folderStats, ...result } = await buildTracks(driveSource(auth, rootId), aliases);
+  const { warnings, folderStats, ignored, ...result } = await buildTracks(driveSource(auth, rootId), { aliases, categories: config.categories, excludeFolders: config.excludeFolders, ignoreFiles: config.ignoreFiles });
   await mkdir(path.join(ROOT, 'data'), { recursive: true });
   await writeFile(path.join(ROOT, 'data/tracks.json'), JSON.stringify(result, null, 2) + '\n');
 
@@ -123,6 +131,8 @@ async function main() {
   const lines = [
     `## 수업음원 목록 갱신`,
     `- 루트 아래 폴더 ${folderStats.total}개, 날짜 폴더 ${folderStats.dated}개, 건너뜀 ${folderStats.skipped.length}개${folderStats.skipped.length ? ` (${folderStats.skipped.join(', ')})` : ''}`,
+    `- 제외 폴더: ${folderStats.excluded.length ? folderStats.excluded.join(', ') : '없음'}`,
+    `- 무시 ${ignored.length}건${ignored.length ? ` (${ignored.join(', ')})` : ''}`,
     `- 전체 ${result.tracks.length}곡, 파싱 실패 ${result.unparsed.length}건`,
     ...Object.entries(byDate).map(([d, n]) => `- ${d}: ${n}개`),
     ...(result.unparsed.length ? ['', '### 파싱 실패', ...result.unparsed.map((u) => `- ${u.folder}/${u.file}`)] : []),

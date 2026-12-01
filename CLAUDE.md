@@ -14,7 +14,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `telgrm/notice.html` — 제3회 정기공연(2027-02-24) 안내 페이지. 텔레그램/카카오톡 링크 미리보기를 위한 OG/Twitter 메타 태그와 `og-notice.png`가 있다(`noindex`). 메타 태그의 절대 URL이 `yeoleomolo.github.io/telgrm/...`을 가리키므로 파일 이름을 바꾸면 함께 수정해야 한다. 최근 커밋은 대부분 이 페이지의 연습 자료 링크/문구 수정이다.
 - `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽으므로 파일을 직접 열면(`file://`) 동작하지 않고, 미리보기는 `python3 -m http.server`로만 가능하다. 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
 - `data/tracks.json` — **자동 생성 파일, 직접 수정 금지.** 구글드라이브 날짜 폴더의 mp3 목록(파일 메타데이터만, mp3 자체는 저장소에 두지 않는다). `data/song-aliases.json`은 파일명 곡명을 공식 곡명으로 맞추는 별칭표(직접 수정 가능).
-- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `*.test.mjs`(`node --test scripts/`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
+- `data/focus-songs.txt` — 집중노래 목록(운영진이 직접 수정하는 파일). 형식과 수정 방법은 아래 "집중노래 목록" 섹션 참고.
+- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test scripts/`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
 - `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`를 돌려 `data/tracks.json`이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).
@@ -39,6 +40,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 소프라노 분할: `S`(분할 없음, 1st·2nd 모두), `SS`(나뉘어 함께, 둘 다), `S1`(1st만), `S2`(2nd만, 신규 표준), `2ndS`(`S2`의 기존 별칭). 조합 가능(`S2A`, `SATB`). 필터용 `voices` 배열로 변환되며, 성부가 없으면 `null`(공통 트랙)이다.
 - `data/tracks-config.json`: `excludeFolders`(수집 제외 폴더, 예: `00.녹취원본`)와 `categories`(특별 곡명 → `warmup`/`episode`)를 둔다. 곡명을 코드에 하드코딩하지 않는다.
 - 정규식에 대소문자 무시(`/i`)를 쓰지 않는다(영문 곡명 끝 소문자가 성부로 잘린다). 자세한 사양은 `docs/requests/REQ-tracks.md`.
+
+## 집중노래 목록 (`data/focus-songs.txt`)
+
+`tracks.html` 곡별 보기의 "⭐ 집중노래" 영역에 표시할 곡을 정하는 텍스트 파일이다. 개발 지식 없이 고칠 수 있다.
+
+```text
+# '#'으로 시작하는 줄과 빈 줄은 무시
+편지
+못잊어
+진심을 그대에게
+```
+
+- 한 줄에 한 곡, 위에서부터 표시 순서. 앞뒤 공백은 무시한다.
+- 곡 이름은 `tracks.json`의 곡명(별칭 적용 후 공식 곡명)과 정확히 일치해야 한다. `song-aliases.json`의 별칭으로 적어도 공식 곡명으로 바꿔 처리한다.
+- 음원이 없는 곡은 화면에서 흐리게("아직 음원 없음") 표시되고, Actions 실행 때 Job summary에 "집중노래 중 음원 없는 곡"으로 경고만 남는다(빌드는 실패하지 않는다).
+- 파일이 없거나 비어 있으면 집중노래 영역이 숨고 전체노래가 펼쳐진 채 시작한다.
+- **수정 방법**: ① GitHub 웹에서 `data/focus-songs.txt` 열기 → 연필 아이콘 → 수정 → Commit changes, 또는 ② `Add file → Upload files`로 같은 이름 파일을 올려 덮어쓰기. 커밋 후 1~2분 뒤 페이지에 반영된다(Pages 자동 배포).
 
 ## 프로젝트 규칙
 

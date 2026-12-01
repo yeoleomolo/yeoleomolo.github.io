@@ -32,6 +32,9 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: node scripts/build-tracks.mjs
 
+      - name: 집중노래 검증 (경고만, 실패하지 않음)
+        run: node scripts/check-focus.mjs
+
       - name: 변경 시에만 커밋·푸시
         run: |
           # generatedAt 만 바뀐 경우는 변경으로 보지 않는다.

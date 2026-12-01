@@ -99,7 +99,7 @@ export async function buildTracks(source, { aliases = {}, categories = {}, exclu
       if (!p.dateFromFolder && p.date !== folderDate) warnings.push(`날짜 불일치: ${folder.name}/${f.name} (파일 ${p.date})`);
       tracks.push({
         id: f.id, file: f.name, date: p.date, track: p.track, song: p.song, category: p.category,
-        bars: p.bars, barsEndIsFinal: p.barsEndIsFinal, parts: p.parts, voices: p.voices, divisi: p.divisi, kind: p.kind,
+        bars: p.bars, barsEndIsFinal: p.barsEndIsFinal, full: p.full, parts: p.parts, voices: p.voices, divisi: p.divisi, kind: p.kind,
         url: `https://drive.google.com/file/d/${f.id}/view`,
       });
     }

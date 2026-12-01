@@ -135,11 +135,13 @@ try { const p = localStorage.getItem("tracks.part"); if (PARTS.includes(p)) st.p
   if (h.get("song")) { st.song = h.get("song"); st.view = "song"; }
   if (h.get("date")) { st.date = h.get("date"); st.view = "date"; }
   if (h.get("bar")) st.bar = h.get("bar");
+  if (h.get("view") === "full") st.view = "full";
 })();
 function writeHash(){
   const h = new URLSearchParams();
   if (st.view === "song" && st.song) h.set("song", st.song);
   if (st.view === "date" && st.date) h.set("date", st.date);
+  if (st.view === "full") h.set("view", "full");
   if (st.part !== "전체") h.set("part", st.part);
   if (st.view === "song" && st.bar) h.set("bar", st.bar);
   history.replaceState(null, "", location.pathname + (h.toString() ? "#" + h : ""));
@@ -160,13 +162,14 @@ const trackNo = t => t.track == null ? "–" : String(t.track).padStart(2, "0");
 const byTrack = (a, b) => (a.track ?? Infinity) - (b.track ?? Infinity) || a.file.localeCompare(b.file, "ko"); // 번호 없는 트랙은 맨 끝
 const hasBar = t => { const n = Number(st.bar); return !st.bar || (t.bars && t.bars[0] <= n && n <= t.bars[1]); };
 
-function trackRow(t, withDate){
+function trackRow(t, withDate, dateLabel){
+  const full = t.full ? `<span class="b">완창</span>` : "";
   const bar = t.bars ? `<span class="b">${t.bars[0]}–${t.bars[1]}마디${t.barsEndIsFinal ? " (끝)" : ""}</span>` : "";
   const part = t.parts ? `<span class="b part">${esc(partLabel(t.parts))}</span>` : "";
   const kind = t.kind ? `<span class="b kind">${esc(t.kind)}</span>` : "";
-  const name = withDate ? esc(t.song) : "";
+  const name = withDate ? esc(t.song) : (dateLabel ? esc(dateLabel) : "");
   return `<a class="trk" href="${esc(t.url)}" target="_blank" rel="noopener">
-    <span class="no">${trackNo(t)}</span>${name ? `<span class="nm">${name}</span>` : ""}${bar}${part}${kind}<span class="play">▶</span></a>`;
+    <span class="no">${trackNo(t)}</span>${name ? `<span class="nm">${name}</span>` : ""}${full}${bar}${part}${kind}<span class="play">▶</span></a>`;
 }
 
 // 곡 선택 칩. area는 클릭한 영역(focus/all), 음원이 없는 곡은 흐리게 표시
@@ -220,13 +223,26 @@ function renderDates(){
   $("out").innerHTML = "";
 }
 
+// 완창 보기: 곡별로 묶고, 최신 완창이 있는 곡을 위에 둔다 (성부 필터 적용)
+function renderFull(){
+  $("pick").innerHTML = "";
+  const rows = DATA.tracks.filter(t => t.full && visible(t));
+  const bySong = {};
+  rows.forEach(t => (bySong[t.song] = bySong[t.song] || []).push(t));
+  const latest = s => bySong[s].reduce((m, t) => t.date > m ? t.date : m, "");
+  const songs = Object.keys(bySong).sort((a, b) => latest(b).localeCompare(latest(a)) || a.localeCompare(b, "ko"));
+  $("out").innerHTML = songs.length ? songs.map(s => `<div class="day">${esc(s)}</div><div class="list">${
+      bySong[s].sort((a, b) => b.date.localeCompare(a.date) || byTrack(a, b)).map(t => trackRow(t, false, fmtDate(t.date))).join("")}</div>`).join("")
+    : `<div class="empty">조건에 맞는 완창 음원이 없습니다.</div>`;
+}
+
 function render(){
   $("parts").innerHTML = PARTS.map(p => `<button type="button" class="opt" data-part="${p}" aria-pressed="${p === st.part}">${p}</button>`).join("");
-  $("views").innerHTML = [["song","곡별"],["date","날짜별"]].map(([v,t]) =>
+  $("views").innerHTML = [["song","곡별"],["date","날짜별"],["full","완창"]].map(([v,t]) =>
     `<button type="button" class="opt" data-view="${v}" aria-pressed="${v === st.view}">${t}</button>`).join("");
   $("barBox").style.display = st.view === "song" ? "" : "none";
   $("bar").value = st.bar;
-  if (st.view === "song") renderSongs(); else renderDates();
+  if (st.view === "song") renderSongs(); else if (st.view === "full") renderFull(); else renderDates();
   writeHash();
 }
 

@@ -1,10 +1,10 @@
 // 수업음원 파일명 파서
-// 형식: [트랙번호.][날짜(YMMDD).]곡명[(시작마디-끝마디[*])][성부][.종류[.종류...]][.성부].mp3
+// 형식: [트랙번호.][날짜(YMMDD).]곡명[(시작마디-끝마디[*]) 또는 (F)=완창][성부][.종류[.종류...]][.성부].mp3
 // 주의: 대소문자 무시(/i)를 쓰면 영문 곡명 끝의 s·a·t·b가 성부로 잘못 잘린다.
 const PART = '(?:2ndS|S[12]|[SATB])+';
 export const RX = new RegExp(
   String.raw`^(?:(?<track>\d{1,3})\.)?(?:(?<date>\d{5,6})\.)?(?<song>[^.()]+?)` +
-  String.raw`(?:\((?<b1>\d+)-(?<b2>\d+)(?<fin>\*)?\))?(?<parts>${PART})?` +
+  String.raw`(?:\((?:(?<full>F)|(?<b1>\d+)-(?<b2>\d+)(?<fin>\*)?)\))?(?<parts>${PART})?` +
   String.raw`(?:\.(?<kind>[^.]+?(?:\.[^.]+?)*?))?(?:\.(?<kpart>${PART}))?\.mp3$`
 );
 
@@ -59,6 +59,8 @@ export function parseFile(name, { aliases = {}, categories = {}, folderDate = nu
     category: categories[song] ?? 'song',
     bars: g.b1 ? [Number(g.b1), Number(g.b2)] : null,
     barsEndIsFinal: Boolean(g.fin),
+    // 완창: (F) 표기, 또는 1마디부터 곡의 마지막 마디까지(1-N*)
+    full: Boolean(g.full) || (g.b1 !== undefined && Number(g.b1) === 1 && Boolean(g.fin)),
     parts: parts || null,
     voices,
     divisi,

@@ -46,3 +46,16 @@ test('ignoreFiles: unparsed·tracks에 넣지 않고 ignored로만 집계', asyn
   assert.deepEqual(r.unparsed, []);
   assert.deepEqual(r.ignored, ['261111/녹음.mp3']);
 });
+
+test('완창 여부가 tracks에 full로 들어감', async () => {
+  const src = {
+    listFolders: async () => [{ id: 'f', name: '261111' }],
+    listMp3s: async () => [
+      { id: 'a', name: '10.61111.편지(F)SATB.mp3' },
+      { id: 'b', name: '11.61111.편지(1-65*)SATB.mp3' },
+      { id: 'c', name: '12.61111.편지(22-40)TB.mp3' },
+    ],
+  };
+  const r = await buildTracks(src);
+  assert.deepEqual(r.tracks.map((t) => [t.id, t.full]), [['a', true], ['b', true], ['c', false]]);
+});

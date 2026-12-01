@@ -135,3 +135,28 @@ test('번호·날짜 없는 일반 파일명은 실패 (특별 곡명만 허용)
   assert.equal(P('녹음.mp3', '2026-11-11'), null);
   assert.equal(P('편지.mp3', '2026-11-11'), null);
 });
+
+// ---- 완창 ----
+test('(F)는 완창: 마디 없음, 성부 유지', () => {
+  const r = P('10.61111.편지(F)SATB.mp3');
+  assert.deepEqual([r.full, r.bars, r.barsEndIsFinal, r.parts, r.voices, r.song], [true, null, false, 'SATB', ['S1', 'S2', 'A', 'T', 'B'], '편지']);
+});
+
+test('(1-N*)도 완창 (01처럼 0 패딩 포함)', () => {
+  const a = P('11.61111.편지(1-65*)SATB.mp3');
+  assert.deepEqual([a.full, a.bars, a.barsEndIsFinal], [true, [1, 65], true]);
+  assert.equal(P('12.61111.편지(01-65*)SA.mp3').full, true);
+});
+
+test('1마디에서 시작하지 않거나 *가 없으면 완창 아님', () => {
+  assert.equal(P('13.61111.편지(2-65*)SATB.mp3').full, false);
+  assert.equal(P('14.61111.편지(01-81)SATB.mp3').full, false);
+  assert.equal(P('03.61111.편지(22-40)TB.mp3').full, false);
+  assert.equal(P('01.61111.발성.mp3').full, false);
+});
+
+test('(F) 뒤 종류·성부도 인식', () => {
+  const r = P('15.61111.편지(F).해설.B.mp3');
+  assert.deepEqual([r.full, r.kind, r.voices], [true, '해설', ['B']]);
+  assert.equal(P('16.61111.편지(F).mp3').parts, null);
+});

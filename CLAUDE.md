@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 개요
 
-여러모로 합창단(Yeoleomolo Chorus)의 정적 GitHub Pages 사이트로, https://yeoleomolo.github.io 에서 서비스된다. 사이트 자체는 빌드 시스템·패키지 매니저·린터 없이 HTML/CSS/JS를 직접 수정하고, 브라우저로 파일을 열거나 `python3 -m http.server`로 미리 본다. `main`에 푸시하면 배포된다. 단, 수업음원 목록(`data/tracks.json`)만은 Node 스크립트와 GitHub Actions로 자동 생성하며, 이 부분에는 테스트가 있다(`node --test scripts/`).
+여러모로 합창단(Yeoleomolo Chorus)의 정적 GitHub Pages 사이트로, https://yeoleomolo.github.io 에서 서비스된다. 사이트 자체는 빌드 시스템·패키지 매니저·린터 없이 HTML/CSS/JS를 직접 수정하고, 브라우저로 파일을 열거나 `python3 -m http.server`로 미리 본다. `main`에 푸시하면 배포된다. 단, 수업음원 목록(`data/tracks.json`)만은 Node 스크립트와 GitHub Actions로 자동 생성하며, 이 부분에는 테스트가 있다(`node --test 'scripts/*.test.mjs'`).
 
 ## 구조
 
@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽으므로 파일을 직접 열면(`file://`) 동작하지 않고, 미리보기는 `python3 -m http.server`로만 가능하다. 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
 - `data/tracks.json` — **자동 생성 파일, 직접 수정 금지.** 구글드라이브 날짜 폴더의 mp3 목록(파일 메타데이터만, mp3 자체는 저장소에 두지 않는다). `data/song-aliases.json`은 파일명 곡명을 공식 곡명으로 맞추는 별칭표(직접 수정 가능).
 - `data/focus-songs.txt` — 집중노래 목록(운영진이 직접 수정하는 파일). 형식과 수정 방법은 아래 "집중노래 목록" 섹션 참고.
-- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test scripts/`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
+- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
 - `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`를 돌려 `data/tracks.json`이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).

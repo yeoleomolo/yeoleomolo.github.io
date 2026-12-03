@@ -23,7 +23,7 @@ jobs:
           node-version: 24
 
       - name: 파서 테스트
-        run: node --test scripts/
+        run: node --test 'scripts/*.test.mjs'
 
       - name: 목록 생성
         env:

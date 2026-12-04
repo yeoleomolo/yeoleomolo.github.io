@@ -47,6 +47,20 @@
   h2{font-size:19px;margin:0 0 14px;font-weight:800;letter-spacing:-.01em}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
 
+  /* 2026년을 보내며 */
+  .ye label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+  .ye input[type=text],.ye textarea{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;
+    font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px}
+  .ye textarea{min-height:96px;resize:vertical}
+  .ye .cnt{font-size:12px;color:var(--muted);text-align:right;margin-top:4px}
+  .ye button{margin-top:12px;width:100%;min-height:44px;font:inherit;font-weight:700;color:#fff;
+    background:var(--accent);border:0;border-radius:10px;cursor:pointer}
+  .ye button:disabled{opacity:.6;cursor:default}
+  .ye .msg{font-size:14px;margin-top:10px;min-height:20px}
+  .ye .msg.ok{color:var(--ok)}
+  .ye .msg.err{color:#b3261e}
+  .ye .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
   /* 다음 연습 */
   .next{border:2px solid var(--accent);background:var(--card)}
   .next .label{font-size:13px;color:var(--accent);font-weight:700}
@@ -126,6 +140,22 @@
   <!-- 다음 연습 (자동 표시) -->
   <section>
     <div class="card next" id="nextCard"></div>
+  </section>
+
+  <!-- 2026년을 보내며 (data/yearend.json 설정에 따라 표시) -->
+  <section id="yearend" hidden>
+    <h2>🎄 2026년을 보내며</h2>
+    <form class="card ye" id="yeForm" autocomplete="off">
+      <div>한 해 동안 함께 노래한 단원들에게 하고 싶은 말을 남겨 주세요.</div>
+      <label for="yeName">필명</label>
+      <input type="text" id="yeName" maxlength="20" placeholder="20자 이내">
+      <label for="yeMsg">멘트</label>
+      <textarea id="yeMsg" maxlength="300"></textarea>
+      <div class="cnt"><span id="yeCnt">0</span> / 300</div>
+      <div class="hp" aria-hidden="true"><input type="text" id="yeWeb" name="website" tabindex="-1" autocomplete="off"></div>
+      <button type="submit" id="yeBtn">남기기</button>
+      <div class="msg" id="yeMsgOut" role="status"></div>
+    </form>
   </section>
 
   <!-- 자료 링크 -->
@@ -284,6 +314,53 @@ const head = `<thead><tr><th>곡명</th>${SESSIONS.map(s=>{const t=parse(s.d);re
 const rows = SONGS.map(([n,b]) => `<tr><td>${n}</td>${[...b].map(c=>c==="1"?`<td class="on">●</td>`:`<td></td>`).join("")}</tr>`).join("");
 const total = `<tr class="total"><td>곡 수</td>${SESSIONS.map((_,i)=>`<td>${songsFor(i).length||""}</td>`).join("")}</tr>`;
 m.innerHTML = head + `<tbody>${rows}${total}</tbody>`;
+</script>
+<script>
+// ── 2026년을 보내며: ../data/yearend.json 설정으로 표시/숨김, Apps Script 웹앱에 저장 ──
+(async () => {
+  try {
+    const cfg = await (await fetch("../data/yearend.json", {cache:"no-store"})).json();
+    const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Seoul"});
+    if (!cfg || cfg.enabled !== true || !cfg.endpoint || (cfg.until && today > cfg.until)) return;
+
+    const $ = id => document.getElementById(id);
+    const form = $("yeForm"), nameEl = $("yeName"), msgEl = $("yeMsg"), btn = $("yeBtn"), out = $("yeMsgOut");
+    const show = (t, cls) => { out.textContent = t; out.className = "msg " + (cls || ""); };
+    try { nameEl.value = localStorage.getItem("yearend.name") || ""; } catch (e) {}
+    msgEl.addEventListener("input", () => { $("yeCnt").textContent = msgEl.value.length; });
+
+    let locked = false;
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      if (locked) return;
+      const name = nameEl.value.trim(), message = msgEl.value.trim();
+      if (!name || !message) { show("필명과 멘트를 모두 입력해 주세요.", "err"); return; }
+      locked = true; btn.disabled = true; btn.textContent = "저장 중…"; show("");
+      let ok = false;
+      try {
+        const res = await fetch(cfg.endpoint, {
+          method: "POST",
+          headers: {"Content-Type": "text/plain;charset=utf-8"},
+          body: JSON.stringify({name, message, website: $("yeWeb").value})
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          ok = true;
+          show("저장되었습니다. 고맙습니다 🙏", "ok");
+          msgEl.value = ""; $("yeCnt").textContent = "0";
+          try { localStorage.setItem("yearend.name", name); } catch (e) {}
+        } else {
+          show((data && data.error) || "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.", "err");
+        }
+      } catch (e) {
+        show("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.", "err");
+      }
+      btn.textContent = "남기기";
+      setTimeout(() => { locked = false; btn.disabled = false; }, ok ? 3000 : 0);
+    });
+    $("yearend").hidden = false;
+  } catch (e) { /* 설정을 못 읽으면 섹션만 숨김 */ }
+})();
 </script>
 </body>
 </html>

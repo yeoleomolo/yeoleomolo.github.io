@@ -15,6 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽으므로 파일을 직접 열면(`file://`) 동작하지 않고, 미리보기는 `python3 -m http.server`로만 가능하다. 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
 - `data/tracks.json` — **자동 생성 파일, 직접 수정 금지.** 구글드라이브 날짜 폴더의 mp3 목록(파일 메타데이터만, mp3 자체는 저장소에 두지 않는다). `data/song-aliases.json`은 파일명 곡명을 공식 곡명으로 맞추는 별칭표(직접 수정 가능).
 - `data/focus-songs.txt` — 집중노래 목록(운영진이 직접 수정하는 파일). 형식과 수정 방법은 아래 "집중노래 목록" 섹션 참고.
+- `data/yearend.json` — 공지 페이지 "2026년을 보내며" 메시지 입력 설정(`enabled`, `endpoint`=Apps Script 웹앱 주소, `until`=KST 마감일). `enabled`가 false이거나 endpoint가 비었거나 마감일이 지나면 섹션이 숨는다. **행사 종료 후 `enabled`를 false로 바꾼다.**
 - `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
 - `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`를 돌려 `data/tracks.json`이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).

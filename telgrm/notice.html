@@ -62,9 +62,13 @@
   .dues .tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
     margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
   .dues .tot b{font-size:24px;color:var(--accent)}
-  .dues .acct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;
-    background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:15px}
-  .dues .acct button{padding:0 12px;font-size:14px}
+  .dues .acct{margin-top:16px;background:var(--accent-soft);border-radius:12px;padding:14px}
+  .dues .acct .at{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px}
+  .dues .acct .ar{display:flex;align-items:baseline;gap:8px;padding:3px 0}
+  .dues .acct .ak{flex:none;width:52px;font-size:13px;color:var(--muted)}
+  .dues .acct .av{font-size:16px;font-weight:700}
+  .dues .acct .an{font-size:20px;font-weight:800;letter-spacing:.02em;word-break:break-all}
+  .dues .acct button{width:100%;margin-top:10px;padding:0 12px;font-size:15px}
 
   /* 2026년을 보내며 */
   .ye label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
@@ -444,7 +448,14 @@ m.innerHTML = head + `<tbody>${rows}${total}</tbody>`;
       if (a && a.number) {
         const copy = a.bank + " " + a.number;
         const box = el("div", "acct");
-        box.appendChild(el("span", null, "입금 계좌  " + copy + (a.holder ? " (" + a.holder + ")" : "")));
+        box.appendChild(el("div", "at", "입금 계좌"));
+        [["은행", a.bank, "av"], ["계좌번호", a.number, "an"], ["예금주", a.holder, "av"]].forEach(([k, v, c]) => {
+          if (!v) return;
+          const r = el("div", "ar");
+          r.appendChild(el("span", "ak", k));
+          r.appendChild(el("span", c, v));
+          box.appendChild(r);
+        });
         const cb = el("button", null, "계좌 복사"); cb.type = "button";
         cb.addEventListener("click", () => copyText(copy, ok => show(ok ? "복사되었습니다" : "복사하지 못했습니다. 계좌번호를 직접 선택해 주세요.", ok ? "" : "err")));
         box.appendChild(cb);

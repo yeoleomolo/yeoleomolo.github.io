@@ -47,29 +47,6 @@
   h2{font-size:19px;margin:0 0 14px;font-weight:800;letter-spacing:-.01em}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
 
-  /* 송년회 회비 조회 */
-  .dues .row{display:flex;gap:8px;margin-top:12px}
-  .dues input[type=text]{flex:1;min-width:0;box-sizing:border-box;min-height:44px;padding:10px 12px;
-    font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px}
-  .dues button{min-height:44px;padding:0 16px;font:inherit;font-weight:700;color:#fff;
-    background:var(--accent);border:0;border-radius:10px;cursor:pointer;white-space:nowrap}
-  .dues button:disabled{opacity:.6;cursor:default}
-  .dues .msg{font-size:14px;margin-top:10px;min-height:20px}
-  .dues .msg.err{color:#b3261e}
-  .dues .res{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
-  .dues .who{font-size:18px;font-weight:800;margin-bottom:8px}
-  .dues .rd{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:15px}
-  .dues .tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
-    margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
-  .dues .tot b{font-size:24px;color:var(--accent)}
-  .dues .acct{margin-top:16px;background:var(--accent-soft);border-radius:12px;padding:14px}
-  .dues .acct .at{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px}
-  .dues .acct .ar{display:flex;align-items:baseline;gap:8px;padding:3px 0}
-  .dues .acct .ak{flex:none;width:52px;font-size:13px;color:var(--muted)}
-  .dues .acct .av{font-size:16px;font-weight:700}
-  .dues .acct .an{font-size:20px;font-weight:800;letter-spacing:.02em;word-break:break-all}
-  .dues .acct button{width:100%;margin-top:10px;padding:0 12px;font-size:15px}
-
   /* 2026년을 보내며 */
   .ye label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
   .ye input[type=text],.ye textarea{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;
@@ -159,20 +136,6 @@
       <span class="dday" id="dday"></span>
     </div>
   </header>
-
-  <!-- 송년회 회비 안내 (data/dues.json 설정에 따라 표시) -->
-  <section id="dues" hidden>
-    <h2>💰 2026 송년회 회비 안내</h2>
-    <div class="card dues">
-      <div>본명 또는 별칭을 입력하면 납부하실 금액을 알려 드립니다.</div>
-      <form class="row" id="duesForm" autocomplete="off">
-        <input type="text" id="duesQ" maxlength="30" placeholder="이름 또는 별칭" aria-label="이름 또는 별칭">
-        <button type="submit" id="duesBtn">조회</button>
-      </form>
-      <div class="msg" id="duesMsg" role="status"></div>
-      <div class="res" id="duesRes" hidden></div>
-    </div>
-  </section>
 
   <!-- 다음 연습 (자동 표시) -->
   <section>
@@ -396,89 +359,6 @@ m.innerHTML = head + `<tbody>${rows}${total}</tbody>`;
       setTimeout(() => { locked = false; btn.disabled = false; }, ok ? 3000 : 0);
     });
     $("yearend").hidden = false;
-  } catch (e) { /* 설정을 못 읽으면 섹션만 숨김 */ }
-})();
-</script>
-<script>
-// ── 송년회 회비 조회: ../data/dues.json 설정으로 표시/숨김. 이름·금액·계좌는 저장소에 두지 않고 웹앱 응답으로만 받는다 ──
-(async () => {
-  try {
-    const cfg = await (await fetch("../data/dues.json", {cache:"no-store"})).json();
-    const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Seoul"});
-    if (!cfg || cfg.enabled !== true || !cfg.endpoint || (cfg.until && today > cfg.until)) return;
-
-    const $ = id => document.getElementById(id);
-    const qEl = $("duesQ"), btn = $("duesBtn"), msg = $("duesMsg"), res = $("duesRes");
-    const won = n => (Number(n) || 0).toLocaleString("ko-KR") + "원";
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-    const show = (t, cls) => { msg.textContent = t; msg.className = "msg " + (cls || ""); };
-    const FAIL = "조회하지 못했습니다. 잠시 후 다시 시도해 주세요.";
-
-    function copyText(text, done) {
-      const fallback = () => {
-        const t = el("textarea"); t.value = text; t.style.cssText = "position:fixed;left:-9999px";
-        document.body.appendChild(t); t.select();
-        let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
-        document.body.removeChild(t); done(ok);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), fallback);
-      else fallback();
-    }
-
-    function render(d) {
-      res.replaceChildren();
-      const total = Number(d.total) || 0;
-      res.appendChild(el("div", "who", d.who + " 님"));
-      if (total <= 0) {
-        res.appendChild(el("div", null, "이번 송년회는 납부하실 금액이 없습니다."));
-        res.hidden = false; return;
-      }
-      (d.rounds || []).forEach(r => {
-        const row = el("div", "rd");
-        row.appendChild(el("span", null, r.label));
-        row.appendChild(el("span", null, Number(r.amount) > 0 ? won(r.amount) : "-"));
-        res.appendChild(row);
-      });
-      const tot = el("div", "tot");
-      tot.appendChild(el("span", null, "납부하실 금액"));
-      tot.appendChild(el("b", null, won(total)));
-      res.appendChild(tot);
-      res.appendChild(el("div", "note", "(1원 단위 절삭)"));
-      const a = d.account;
-      if (a && a.number) {
-        const copy = a.bank + " " + a.number;
-        const box = el("div", "acct");
-        box.appendChild(el("div", "at", "입금 계좌"));
-        [["은행", a.bank, "av"], ["계좌번호", a.number, "an"], ["예금주", a.holder, "av"]].forEach(([k, v, c]) => {
-          if (!v) return;
-          const r = el("div", "ar");
-          r.appendChild(el("span", "ak", k));
-          r.appendChild(el("span", c, v));
-          box.appendChild(r);
-        });
-        const cb = el("button", null, "계좌 복사"); cb.type = "button";
-        cb.addEventListener("click", () => copyText(copy, ok => show(ok ? "복사되었습니다" : "복사하지 못했습니다. 계좌번호를 직접 선택해 주세요.", ok ? "" : "err")));
-        box.appendChild(cb);
-        res.appendChild(box);
-      }
-      res.hidden = false;
-    }
-
-    $("duesForm").addEventListener("submit", async ev => {
-      ev.preventDefault();
-      if (btn.disabled) return;
-      const q = qEl.value.trim();
-      res.hidden = true; res.replaceChildren();
-      if (!q) { show("이름 또는 별칭을 입력해 주세요.", "err"); return; }
-      btn.disabled = true; btn.textContent = "조회 중…"; show("");
-      try {
-        const r = await fetch(cfg.endpoint + (cfg.endpoint.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(q));
-        const d = await r.json();
-        if (d && d.ok) render(d); else show((d && d.error) || FAIL, "err");
-      } catch (e) { show(FAIL, "err"); }
-      btn.disabled = false; btn.textContent = "조회";
-    });
-    $("dues").hidden = false;
   } catch (e) { /* 설정을 못 읽으면 섹션만 숨김 */ }
 })();
 </script>

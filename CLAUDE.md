@@ -14,10 +14,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `telgrm/notice.html` — 제3회 정기공연(2027-02-24) 안내 페이지. 텔레그램/카카오톡 링크 미리보기를 위한 OG/Twitter 메타 태그와 `og-notice.png`가 있다(`noindex`). 메타 태그의 절대 URL이 `yeoleomolo.github.io/telgrm/...`을 가리키므로 파일 이름을 바꾸면 함께 수정해야 한다. 최근 커밋은 대부분 이 페이지의 연습 자료 링크/문구 수정이다.
 - `telgrm/tracks.html` — 수업음원 곡별 탐색 페이지. `../data/tracks.json`을 `fetch`로 읽으므로 파일을 직접 열면(`file://`) 동작하지 않고, 미리보기는 `python3 -m http.server`로만 가능하다. 곡·성부·날짜·마디별로 보여 주며, 상태는 URL 해시(`#song=편지&part=B&date=...&bar=25`)로 공유한다. `notice.html`의 "수업음원" 카드와 날짜별 "이날 음원" 링크가 이 페이지로 연결된다.
 - `data/tracks.json` — **자동 생성 파일, 직접 수정 금지.** 구글드라이브 날짜 폴더의 mp3 목록(파일 메타데이터만, mp3 자체는 저장소에 두지 않는다). `data/song-aliases.json`은 파일명 곡명을 공식 곡명으로 맞추는 별칭표(직접 수정 가능).
+- `data/notes.json`, `data/notes/<YYYY-MM-DD>.txt` — **자동 생성 파일, 직접 수정 금지.** 드라이브 연습 해설(수업요약)에서 만든다. 아래 "연습 해설" 섹션 참고.
 - `data/focus-songs.txt` — 집중노래 목록(운영진이 직접 수정하는 파일). 형식과 수정 방법은 아래 "집중노래 목록" 섹션 참고.
 - `data/yearend.json` — 공지 페이지 "2026년을 보내며" 메시지 입력 설정(`enabled`, `endpoint`=Apps Script 웹앱 주소, `until`=KST 마감일). `enabled`가 false이거나 endpoint가 비었거나 마감일이 지나면 섹션이 숨는다. **행사 종료 후 `enabled`를 false로 바꾼다.**
-- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
-- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`를 돌려 `data/tracks.json`이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
+- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `build-notes.mjs`·`notes-parse.mjs`(연습 해설 수집·파싱), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
+- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`와 `build-notes.mjs`를 돌려 음원 목록이나 해설이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).
 - `book/TheGobalForest/` — 책 관련 독립 페이지들(디렉터리 이름의 철자에 주의).
@@ -28,6 +29,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 콘텐츠는 한국어(`lang="ko"`)이며, 폰트는 Google Fonts 또는 시스템 한글 폰트 스택을 사용한다.
 - 공용 이미지는 `assets/img`, `assets/icon`에 두고, 페이지 전용 이미지는 해당 페이지 옆에 둔다.
+
+## 연습 해설 (수업요약)
+
+- 원본: 날짜 폴더(YYMMDD) 안의 `00.연습해설/` 폴더(`data/tracks-config.json`의 `notesFolder`)에 있는 `.txt` 또는 `.md` 파일. 날짜는 파일명 앞 6자리, 없으면 폴더명. 같은 날짜에 여러 개면 최신 수정본만 쓰고 경고한다.
+- **해설 원본에 단원 개인 이름·연락처·개인 지적을 쓰지 않는다.** 알림사항을 포함한 전문이 공개 사이트와 저장소에 게시되고 git 이력에도 남는다.
+- 템플릿 구역 제목(줄 앞 이모지는 무시): `연습 개요`, `연습곡`, `오늘의 키워드`, `연습 요약`, `알림사항`, `연습 한줄 요약`. 구역은 `━━━` 줄로 나눈다.
+- `연습 요약`은 빈 줄로 나눈 곡 블록이며 첫 줄이 곡 제목(끝의 `( … )`는 꼬리표), 나머지 한 줄이 한 항목이다. 곡명은 `song-aliases.json`으로 맞추고, 못 맞추면 `notes.json`의 `unparsed`에 남는다(빌드는 성공).
+- 항목의 `N~M마디`는 "마디 듣기" 버튼이 된다. 성부(소프라노·알토·테너·베이스·남성·여성)는 **문장 첫머리**(마디 표기 뒤 포함)에 있을 때만 인식하고, 나머지는 전체 항목으로 표시한다.
+- 화면: `tracks.html`의 곡별 해설·날짜별 리뷰 카드, `notice.html`의 최신 리뷰 카드.
 
 ## 수업음원 파일명 규칙
 

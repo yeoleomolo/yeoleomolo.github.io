@@ -35,20 +35,39 @@ jobs:
       - name: 집중노래 검증 (경고만, 실패하지 않음)
         run: node scripts/check-focus.mjs
 
+      - name: 연습 해설 생성 (실패해도 음원 목록 갱신은 진행)
+        continue-on-error: true
+        env:
+          DRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_ROOT_FOLDER_ID }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: node scripts/build-notes.mjs
+
       - name: 변경 시에만 커밋·푸시
         run: |
           # generatedAt 만 바뀐 경우는 변경으로 보지 않는다.
-          if git cat-file -e HEAD:data/tracks.json 2>/dev/null; then
-            old=$(git show HEAD:data/tracks.json | jq 'del(.generatedAt)')
-            new=$(jq 'del(.generatedAt)' data/tracks.json)
-            if [ "$old" = "$new" ]; then
-              echo "변경 없음"
-              exit 0
+          changed=0
+          for f in data/tracks.json data/notes.json; do
+            [ -f "$f" ] || continue
+            if git cat-file -e "HEAD:$f" 2>/dev/null; then
+              old=$(git show "HEAD:$f" | jq 'del(.generatedAt)')
+              new=$(jq 'del(.generatedAt)' "$f")
+              [ "$old" = "$new" ] || changed=1
+            else
+              changed=1
             fi
+          done
+          [ -z "$(git status --porcelain -- data/notes)" ] || changed=1
+          if [ "$changed" = 0 ]; then
+            echo "변경 없음"
+            exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/tracks.json
+          for p in data/notes.json data/notes; do
+            [ ! -e "$p" ] || git add -A -- "$p"
+          done
           git commit -m "수정: 수업음원 목록 자동 갱신 ($(TZ=Asia/Seoul date +%F))"
           git pull --rebase
           git push

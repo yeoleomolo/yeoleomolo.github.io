@@ -119,6 +119,15 @@
 
   footer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   footer a{color:var(--muted)}
+  /* 지난 연습 리뷰 카드 */
+  .review{font-size:14px}
+  .review .rv-t{font-weight:800;font-size:16px}
+  .review .rv-kw{color:var(--accent);margin-top:6px}
+  .review .rv-kw span{display:inline-block;margin-right:4px}
+  .review details{margin:8px 0}
+  .review ul{margin:6px 0;padding-left:18px}
+  .review li{margin:4px 0}
+  .review a{display:inline-block;margin-top:6px;font-weight:700;color:var(--accent);text-decoration:none}
 </style>
 </head>
 
@@ -157,6 +166,9 @@
       <div class="msg" id="yeMsgOut" role="status"></div>
     </form>
   </section>
+
+  <!-- 지난 연습 리뷰 (data/notes.json 의 가장 최근 1건, 없으면 숨김) -->
+  <section id="review" hidden></section>
 
   <!-- 자료 링크 -->
   <section>
@@ -314,6 +326,27 @@ const head = `<thead><tr><th>곡명</th>${SESSIONS.map(s=>{const t=parse(s.d);re
 const rows = SONGS.map(([n,b]) => `<tr><td>${n}</td>${[...b].map(c=>c==="1"?`<td class="on">●</td>`:`<td></td>`).join("")}</tr>`).join("");
 const total = `<tr class="total"><td>곡 수</td>${SESSIONS.map((_,i)=>`<td>${songsFor(i).length||""}</td>`).join("")}</tr>`;
 m.innerHTML = head + `<tbody>${rows}${total}</tbody>`;
+</script>
+<script>
+// ── 지난 연습 리뷰: ../data/notes.json 의 가장 최근 1건 ──
+(async () => {
+  try {
+    const { notes } = await (await fetch("../data/notes.json", {cache:"no-cache"})).json();
+    const n = [...notes].sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (!n) return;
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const [, m, d] = n.date.split("-").map(Number);
+    const box = document.getElementById("review");
+    box.innerHTML = `<div class="card review">
+      <div class="rv-t">📝 지난 연습 리뷰 · ${m}월 ${d}일</div>
+      <div class="rv-kw">${n.keywords.map(k => `<span>#${esc(k)}</span>`).join(" ")}</div>
+      ${n.oneLine ? `<p>“${esc(n.oneLine)}”</p>` : ""}
+      ${n.notices.length ? `<details><summary>📌 알림 ${n.notices.length}건</summary><ul>${n.notices.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+      <a href="tracks.html#view=date&amp;date=${n.date}">전체 리뷰 보기 →</a>
+    </div>`;
+    box.hidden = false;
+  } catch (e) { /* 해설을 못 읽으면 카드만 숨김 */ }
+})();
 </script>
 <script>
 // ── 2026년을 보내며: ../data/yearend.json 설정으로 표시/숨김, Apps Script 웹앱에 저장 ──

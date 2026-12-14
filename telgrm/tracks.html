@@ -84,6 +84,22 @@
   footer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:28px;padding-top:16px;
     display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   footer a{color:var(--muted)}
+
+  /* 연습 해설 */
+  .note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:12px;padding:12px 14px;margin-bottom:8px;font-size:14px}
+  .note h3{font-size:14px;margin:0 0 6px}
+  .note h3 .sel{margin-left:4px}
+  .note h4{font-size:13px;margin:14px 0 4px;color:var(--muted)}
+  .note p{margin:6px 0}
+  .note ul{margin:0;padding-left:18px}
+  .note li{margin:4px 0}
+  .note details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--accent);font-weight:700}
+  .note button.opt{font-size:12px;padding:3px 10px;min-height:30px;margin-left:4px}
+  .note a.src{display:inline-block;margin-top:10px;font-size:13px;color:var(--muted)}
+  .kw{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .tcount{font-size:13px;color:var(--muted);margin:0 0 6px}
+  #barBox button.opt{margin-left:6px}
 </style>
 </head>
 <body>
@@ -110,6 +126,7 @@
   <div class="group" id="barBox">
     <div class="lbl">마디 검색</div>
     <input class="bar" id="bar" type="number" inputmode="numeric" min="1" placeholder="예: 25">
+    <button type="button" class="opt" id="barClear" data-clearbar="1" hidden></button>
   </div>
 
   <div id="out"></div>
@@ -151,7 +168,8 @@ function writeHash(){
 
 let DATA = { tracks: [] }, SONGS = [], ALL = [], DATES = [], CAT = {}, FOCUS = [];
 // 접이식 영역의 펼침 상태 (저장하지 않음 — 매번 기본값)
-const open = { focus: false, all: true, years: new Set() };
+const open = { focus: false, all: true, years: new Set(), notes: new Set() };
+let NOTES = []; // data/notes.json 의 날짜별 연습 해설
 
 // 성부 필터: voices 기준. S = 1st(및 분할 없는) 소프라노(S1 포함), S2 = 2nd 소프라노. 성부 없는 공통 트랙은 항상 표시.
 const visible = t => {
@@ -162,7 +180,53 @@ const visible = t => {
 const partLabel = p => p === "SS" ? "S1·S2" : (p === "2ndS" || p === "S2") ? "S2" : p;
 const trackNo = t => t.track == null ? "–" : String(t.track).padStart(2, "0");
 const byTrack = (a, b) => (a.track ?? Infinity) - (b.track ?? Infinity) || a.file.localeCompare(b.file, "ko"); // 번호 없는 트랙은 맨 끝
-const hasBar = t => { const n = Number(st.bar); return !st.bar || (t.bars && t.bars[0] <= n && n <= t.bars[1]); };
+// 마디 검색: "25" 또는 해설의 "56-61". 범위와 한 마디라도 겹치면 표시
+const hasBar = t => {
+  if (!st.bar) return true;
+  const [lo, hi = lo] = st.bar.split("-").map(Number);
+  return t.bars && t.bars[0] <= hi && lo <= t.bars[1];
+};
+
+// ---- 연습 해설 ----
+const barText = b => b[0] === b[1] ? `${b[0]}마디` : `${b[0]}–${b[1]}마디`;
+// 성부 지정이 없는 항목은 항상 표시. 소프라노 전체(S) 항목은 S2를 골라도 표시
+const itemVisible = i => st.part === "전체" || !i.parts || i.parts.includes(st.part) || (st.part === "S2" && i.parts.includes("S"));
+const songNote = (note, song) => {
+  const blocks = note.songs.filter(s => s.song === song);
+  const items = blocks.flatMap(s => s.items).filter(itemVisible);
+  return items.length ? { tag: blocks.map(s => s.tag).filter(Boolean).join(" · "), items } : null;
+};
+// 곡별 보기에서는 마디 듣기 버튼을, 날짜별 보기에서는 성부 표시만 붙인다
+function noteItem(i, listen){
+  const bar = listen && i.bars
+    ? `<button type="button" class="opt" data-range="${i.bars[0] === i.bars[1] ? i.bars[0] : i.bars.join("-")}">${barText(i.bars)} 듣기</button>` : "";
+  const part = i.parts ? ` <span class="b part">${esc(i.parts.join("·"))}</span>` : "";
+  return `<li>${esc(i.text)}${part}${bar}</li>`;
+}
+function songNoteCard(n, key){
+  const items = n.items.map(i => noteItem(i, true));
+  const rest = items.slice(5);
+  return `<div class="note"><h3>📝 연습 해설${n.tag ? `<span class="sel">· ${esc(n.tag)}</span>` : ""}</h3>
+    <ul>${items.slice(0, 5).join("")}</ul>${rest.length
+      ? `<details data-key="n${key}"${open.notes.has(key) ? " open" : ""}><summary>더 보기 (${rest.length})</summary><ul>${rest.join("")}</ul></details>` : ""}</div>`;
+}
+function reviewCard(n){
+  const songs = n.songs.map((s, i) => {
+    const key = `${n.date}-${i}`;
+    return `<details data-key="n${key}"${open.notes.has(key) ? " open" : ""}><summary>
+      <button type="button" class="opt" data-gosong="${esc(s.song)}">${esc(s.song)}</button> <span class="sel">해설 ${s.items.length}개</span></summary>
+      <ul>${s.items.map(x => noteItem(x, false)).join("")}</ul></details>`;
+  }).join("");
+  const list = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  return `<div class="note"><h3>📝 ${esc(n.title || "연습 리뷰")}</h3>
+    <div class="kw">${n.keywords.map(k => `<span class="b">${esc(k)}</span>`).join("")}</div>
+    ${n.overview ? `<p>${esc(n.overview)}</p>` : ""}
+    ${n.songsPracticed.length ? `<h4>🎵 연습곡</h4><p>${n.songsPracticed.map(esc).join(" · ")}</p>` : ""}
+    ${songs ? `<h4>✍️ 곡별 해설</h4>${songs}` : ""}
+    ${n.notices.length ? `<h4>📌 알림사항</h4>${list(n.notices)}` : ""}
+    ${n.oneLine ? `<h4>💬 연습 한줄 요약</h4><p>${esc(n.oneLine)}</p>` : ""}
+    <a class="src" href="${esc(n.sourceUrl)}" target="_blank" rel="noopener">원문 보기(드라이브) ↗</a></div>`;
+}
 
 function trackRow(t, withDate, dateLabel){
   const full = t.full ? `<span class="b">완창</span>` : "";
@@ -188,7 +252,7 @@ function area(key, title, count, isOpen, inner){
 
 function renderSongs(){
   const hasFocus = FOCUS.length > 0;
-  if (!st.song || (!SONGS.includes(st.song) && !FOCUS.includes(st.song)))
+  if (!st.song || (!ALL.includes(st.song) && !FOCUS.includes(st.song)))
     st.song = FOCUS.find(s => SONGS.includes(s)) || ALL[0] || "";
   $("pick").innerHTML =
     (hasFocus ? area("focus", "⭐ 집중노래", FOCUS.length, open.focus,
@@ -199,24 +263,35 @@ function renderSongs(){
   const rows = DATA.tracks.filter(t => t.song === st.song && visible(t) && hasBar(t));
   const byDate = {};
   rows.forEach(t => (byDate[t.date] = byDate[t.date] || []).push(t));
-  const ds = Object.keys(byDate).sort().reverse(); // 최신 날짜 위
-  $("out").innerHTML = !SONGS.includes(st.song) ? `<div class="empty">아직 음원이 없는 곡입니다.</div>`
-    : ds.length ? ds.map(d => `<div class="day">${fmtDateY(d)}</div><div class="list">${
-        byDate[d].sort(byTrack).map(t => trackRow(t, false)).join("")}</div>`).join("")
-    : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`;
+  // 해설만 있고 트랙이 없는 날짜도 날짜 그룹을 만든다
+  const notes = {};
+  NOTES.forEach(n => { const s = songNote(n, st.song); if (s) notes[n.date] = s; });
+  const ds = [...new Set([...Object.keys(byDate), ...Object.keys(notes)])].sort().reverse(); // 최신 날짜 위
+  const group = d => {
+    const list = (byDate[d] || []).sort(byTrack);
+    return `<div class="day">${fmtDateY(d)}</div>` +
+      (notes[d] ? songNoteCard(notes[d], `${d}-${st.song}`) +
+        `<div class="tcount">${list.length ? `🎧 트랙 ${list.length}개` : "🎧 조건에 맞는 음원이 없습니다."}</div>` : "") +
+      `<div class="list">${list.map(t => trackRow(t, false)).join("")}</div>`;
+  };
+  $("out").innerHTML = ds.length ? ds.map(group).join("")
+    : `<div class="empty">${SONGS.includes(st.song) ? "조건에 맞는 음원이 없습니다." : "아직 음원이 없는 곡입니다."}</div>`;
 }
 
 function renderDates(){
   if (!DATES.includes(st.date)) st.date = "";
   const byDate = {};
   DATA.tracks.forEach(t => (byDate[t.date] = byDate[t.date] || []).push(t));
+  DATES.forEach(d => byDate[d] = byDate[d] || []); // 해설만 있는 날짜
   const years = [...new Set(DATES.map(d => d.slice(0, 4)))]; // 최신 연도부터
   $("pick").innerHTML = years.map(y => {
     const ds = DATES.filter(d => d.startsWith(y)); // 최신 날짜가 위
     const body = ds.map(d => {
       const list = byDate[d].filter(visible).sort(byTrack);
       const sel = d === st.date;
+      const note = sel && NOTES.find(n => n.date === d);
       return `<button type="button" class="drow" data-date="${d}" aria-pressed="${sel}"><span>${fmtDate(d)}</span><span class="n">${list.length}트랙</span></button>` +
+        (note ? reviewCard(note) : "") +
         (sel ? (list.length ? `<div class="list dlist">${list.map(t => trackRow(t, true)).join("")}</div>`
                             : `<div class="empty">조건에 맞는 음원이 없습니다.</div>`) : "");
     }).join("");
@@ -243,7 +318,10 @@ function render(){
   $("views").innerHTML = [["song","곡별"],["date","날짜별"],["full","완창"]].map(([v,t]) =>
     `<button type="button" class="opt" data-view="${v}" aria-pressed="${v === st.view}">${t}</button>`).join("");
   $("barBox").style.display = st.view === "song" ? "" : "none";
-  $("bar").value = st.bar;
+  const range = st.bar.includes("-"); // 범위는 숫자 입력칸 대신 해제 칩으로 보여 준다
+  $("bar").value = range ? "" : st.bar;
+  $("barClear").hidden = !range;
+  $("barClear").textContent = range ? `${st.bar.replace("-", "–")}마디 ✕` : "";
   if (st.view === "song") renderSongs(); else if (st.view === "full") renderFull(); else renderDates();
   writeHash();
 }
@@ -251,6 +329,14 @@ function render(){
 document.addEventListener("click", e => {
   const b = e.target.closest("button.opt, button.drow"); if (!b) return;
   const d = b.dataset;
+  if (d.range) st.bar = d.range;
+  if (d.clearbar) st.bar = "";
+  if (d.gosong) { // 날짜별 리뷰의 곡 이름 → 곡별 보기
+    e.preventDefault(); // summary 안의 버튼이라 펼침 동작을 막는다
+    st.view = "song"; st.song = d.gosong; st.bar = "";
+    open[FOCUS.includes(st.song) ? "focus" : "all"] = true;
+    window.scrollTo(0, 0);
+  }
   if (d.part) { st.part = d.part; try { localStorage.setItem("tracks.part", st.part); } catch(e) {} }
   if (d.view) st.view = d.view;
   if (d.song) { st.song = d.song; open[d.area] = true; }
@@ -261,6 +347,7 @@ document.addEventListener("click", e => {
 document.addEventListener("toggle", e => {
   const k = e.target.dataset && e.target.dataset.key; if (!k) return;
   if (k === "focus" || k === "all") open[k] = e.target.open;
+  else if (k[0] === "n") e.target.open ? open.notes.add(k.slice(1)) : open.notes.delete(k.slice(1));
   else if (k[0] === "y") e.target.open ? open.years.add(k.slice(1)) : open.years.delete(k.slice(1));
 }, true);
 $("bar").addEventListener("input", e => { st.bar = e.target.value.trim(); render(); });
@@ -272,22 +359,25 @@ Promise.all([
   fetch("../data/tracks.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
   optional("../data/focus-songs.txt"),
   optional("../data/song-aliases.json"),
-]).then(([data, focusTxt, aliasTxt]) => {
+  optional("../data/notes.json"),
+]).then(([data, focusTxt, aliasTxt, notesTxt]) => {
     DATA = data;
+    try { NOTES = JSON.parse(notesTxt).notes || []; } catch(e) {}
     if (!data.tracks.length) { // 목록 자체가 비어 있음 (필터 결과 0개와 구분)
       $("asof").textContent = "";
       document.querySelectorAll(".group").forEach(g => g.style.display = "none");
       $("out").innerHTML = `<div class="empty">아직 등록된 음원이 없습니다.</div>`;
       return;
     }
-    DATES = [...new Set(data.tracks.map(t => t.date))].sort().reverse();
+    DATES = [...new Set([...data.tracks, ...NOTES].map(t => t.date))].sort().reverse();
     // category: song(일반 곡) → warmup(발성) → episode(Gagreel) 순으로 뒤에 둔다
     const RANK = { song: 0, warmup: 1, episode: 2 };
     data.tracks.forEach(t => { CAT[t.song] = t.category || "song"; });
     SONGS = Object.keys(CAT);
     // 전체노래 정렬: 일반 곡은 가나다 → ABC 순, 특별 분류는 맨 끝
     const hangul = s => /[가-힣]/.test(s[0]);
-    ALL = [...SONGS].sort((a,b) => (RANK[CAT[a]] ?? 0) - (RANK[CAT[b]] ?? 0) || hangul(b) - hangul(a) || a.localeCompare(b, "ko"));
+    // 음원 없이 해설만 있는 곡도 고를 수 있게 목록에 넣는다
+    ALL = [...new Set([...SONGS, ...NOTES.flatMap(n => n.songs.map(s => s.song))])].sort((a,b) => (RANK[CAT[a]] ?? 0) - (RANK[CAT[b]] ?? 0) || hangul(b) - hangul(a) || a.localeCompare(b, "ko"));
 
     // 집중노래: 한 줄에 한 곡, '#' 줄·빈 줄 무시, 별칭은 공식 곡명으로 바꾼다
     let aliases = {}; try { aliases = JSON.parse(aliasTxt) || {}; } catch(e) {}

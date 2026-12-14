@@ -38,7 +38,7 @@ async function serviceAccountToken(json) {
 }
 
 // 인증 방식 A(API 키)를 우선하고, 없으면 B(서비스 계정)를 쓴다.
-async function makeAuth(env) {
+export async function makeAuth(env) {
   if (env.GOOGLE_API_KEY) return { query: { key: env.GOOGLE_API_KEY }, headers: {} };
   if (env.GDRIVE_SA_JSON) {
     const token = await serviceAccountToken(env.GDRIVE_SA_JSON);
@@ -48,7 +48,7 @@ async function makeAuth(env) {
 }
 
 // ---- Drive 조회 (페이지네이션 처리) ----
-async function listAll(auth, q, fields) {
+export async function listAll(auth, q, fields) {
   const out = [];
   let pageToken;
   do {

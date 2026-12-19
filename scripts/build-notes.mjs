@@ -1,4 +1,4 @@
-// 날짜 폴더의 연습해설 하위 폴더(.txt·.md)를 읽어 data/notes.json 과 data/notes/<날짜>.txt 를 만든다.
+// 루트 아래 연습해설 폴더(01.연습해설요약)의 .txt·.md 를 읽어 data/notes.json 과 data/notes/<날짜>.txt 를 만든다.
 // 환경변수는 build-tracks.mjs 와 같다. 실행: node scripts/build-notes.mjs
 import { readFile, writeFile, mkdir, appendFile, readdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,10 +15,10 @@ const nfc = (s) => s.normalize('NFC');
 export function driveNotesSource(auth, rootId, notesFolder) {
   const children = (id, extra, fields) => listAll(auth, `'${id}' in parents and ${extra} and trashed = false`, fields);
   return {
-    listFolders: () => children(rootId, `mimeType = '${FOLDER_MIME}'`, 'id,name'),
-    // 폴더 이름은 분해형(NFD)일 수 있어 조회 후 비교한다.
-    listNotes: async (folderId) => {
-      const subs = (await children(folderId, `mimeType = '${FOLDER_MIME}'`, 'id,name')).filter((f) => nfc(f.name) === nfc(notesFolder));
+    // 루트 바로 아래 해설 폴더(예: 01.연습해설요약)의 파일 목록. 폴더 이름은 분해형(NFD)일 수 있어 조회 후 비교한다.
+    listNotes: async () => {
+      const subs = (await children(rootId, `mimeType = '${FOLDER_MIME}'`, 'id,name')).filter((f) => nfc(f.name) === nfc(notesFolder));
+      if (!subs.length) return null;
       const lists = await Promise.all(subs.map((s) => children(s.id, `mimeType != '${FOLDER_MIME}'`, 'id,name,modifiedTime')));
       return lists.flat();
     },
@@ -31,24 +31,22 @@ export function driveNotesSource(auth, rootId, notesFolder) {
   };
 }
 
-export async function buildNotes(source, { resolve, excludeFolders = [] }, now = new Date()) {
-  const folders = (await source.listFolders())
-    .filter((f) => !excludeFolders.map(nfc).includes(nfc(f.name)) && folderToDate(f.name));
-  if (!folders.length) throw new Error('날짜 폴더를 찾지 못했다. 기존 해설 파일을 그대로 둔다.');
+export async function buildNotes(source, { resolve }, now = new Date()) {
+  const files = await source.listNotes();
+  if (!files) throw new Error('해설 폴더를 찾지 못했다. 기존 해설 파일을 그대로 둔다.');
 
-  // 날짜는 파일명 앞 6자리(YYMMDD), 없으면 폴더명
+  // 날짜는 파일명 앞 6자리(YYMMDD). 없으면 건너뛰고 경고한다.
   const byDate = {};
-  for (const folder of folders) {
-    for (const f of await source.listNotes(folder.id)) {
-      if (!/\.(txt|md)$/i.test(f.name)) continue;
-      const date = folderToDate(f.name.slice(0, 6)) ?? folderToDate(folder.name);
-      (byDate[date] = byDate[date] || []).push(f);
-    }
+  const warnings = [];
+  for (const f of files) {
+    if (!/\.(txt|md)$/i.test(f.name)) continue;
+    const date = folderToDate(f.name.slice(0, 6));
+    if (!date) { warnings.push(`${f.name}: 파일명 앞 6자리에서 날짜를 읽지 못해 건너뜀`); continue; }
+    (byDate[date] = byDate[date] || []).push(f);
   }
 
   const notes = [];
   const unparsed = [];
-  const warnings = [];
   const texts = {};
   for (const date of Object.keys(byDate).sort()) {
     const [pick, ...rest] = byDate[date].sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
@@ -76,8 +74,8 @@ async function main() {
   const resolve = makeSongResolver(tracks.map((t) => t.song), aliases);
 
   const auth = await makeAuth(process.env);
-  const source = driveNotesSource(auth, rootId, config.notesFolder ?? '00.연습해설');
-  const { warnings, texts, ...result } = await buildNotes(source, { resolve, excludeFolders: config.excludeFolders });
+  const source = driveNotesSource(auth, rootId, config.notesFolder ?? '01.연습해설요약');
+  const { warnings, texts, ...result } = await buildNotes(source, { resolve });
 
   // 내용이 같으면 파일을 쓰지 않는다 (generatedAt 제외).
   const old = await json('data/notes.json', 'null');

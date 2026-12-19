@@ -84,29 +84,27 @@ test('성부는 문장 첫머리만 인식', () => {
 });
 
 // ---- 수집 ----
-const files = {
-  d1: [
-    { id: 'old', name: '990101_요약.txt', modifiedTime: '2099-01-02T00:00:00Z' },
-    { id: 'new', name: '990101_요약_수정.md', modifiedTime: '2099-01-03T00:00:00Z' },
-    { id: 'img', name: '표지.png', modifiedTime: '2099-01-04T00:00:00Z' },
-  ],
-};
+const files = [
+  { id: 'old', name: '990101_요약.txt', modifiedTime: '2099-01-02T00:00:00Z' },
+  { id: 'new', name: '990101_요약_수정.md', modifiedTime: '2099-01-03T00:00:00Z' },
+  { id: 'img', name: '표지.png', modifiedTime: '2099-01-04T00:00:00Z' },
+  { id: 'nodate', name: 'aside_990108_요약.txt', modifiedTime: '2099-01-05T00:00:00Z' },
+];
 const source = {
-  listFolders: async () => [{ id: 'd1', name: '990101' }, { id: 'd2', name: '990108' }, { id: 'raw', name: '00.녹취원본' }],
-  listNotes: async (id) => files[id] ?? [],
+  listNotes: async () => files,
   read: async (id) => (id === 'new' ? SAMPLE : assert.fail(`읽으면 안 되는 파일: ${id}`)),
 };
 
 test('txt·md 중 최신 수정본을 쓰고 경고', async () => {
-  const r = await buildNotes(source, { resolve, excludeFolders: ['00.녹취원본'] });
+  const r = await buildNotes(source, { resolve });
   assert.equal(r.notes.length, 1);
   assert.equal(r.notes[0].date, '2099-01-01');
   assert.equal(r.notes[0].sourceUrl, 'https://drive.google.com/file/d/new/view');
   assert.deepEqual(r.unparsed, [{ date: '2099-01-01', heading: '모르는 노래' }]);
-  assert.equal(r.warnings.length, 1);
+  assert.equal(r.warnings.length, 2); // 중복 1건 + 날짜 없는 파일 1건
   assert.ok(r.texts['2099-01-01'].includes('3~8마디'));
 });
 
-test('날짜 폴더가 하나도 없으면 실패(기존 파일 보호)', async () => {
-  await assert.rejects(buildNotes({ ...source, listFolders: async () => [] }, { resolve }));
+test('해설 폴더가 없으면 실패(기존 파일 보호)', async () => {
+  await assert.rejects(buildNotes({ ...source, listNotes: async () => null }, { resolve }));
 });

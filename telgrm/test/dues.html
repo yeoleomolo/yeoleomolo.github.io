@@ -57,26 +57,64 @@
   var NETERR = "네트워크 오류가 발생했어요. 연결을 확인하고 다시 시도해 주세요.";
 
   function msg(text, cls) { var m = box.querySelector(".msg"); if (m) { m.textContent = text || ""; m.className = "msg " + (cls || ""); } }
-  function setBusy(b) { busy = b; [].forEach.call(box.querySelectorAll("button"), function (x) { x.disabled = b; }); }
+  function setBusy(b) { busy = b; [].forEach.call(box.querySelectorAll("button"), function (x) { x.disabled = b; }); syncGo(); }
+
+  // ---- nonce 미리 받기 ----
+  // 모바일 브라우저는 클릭 직후(비동기 대기 없이) 연 팝업만 허용한다. 그래서 로그인 화면이 떠 있는 동안
+  // nonce를 미리 받아 두고, 클릭 핸들러에서는 await 없이 바로 Telegram.Login.auth 를 호출한다.
+  // nonce 유효시간은 10분이므로 9분마다 새로 받고, 사용했거나 만료되면 다시 받는다.
+  var pre = null, preTimer = null, preGen = 0, NONCE_MS = 9 * 60 * 1000;
+  var fresh = function () { return pre && Date.now() - pre.at < NONCE_MS + 30000; };
+  function syncGo() { var g = box.querySelector("#go"); if (g) { g.disabled = busy || !fresh(); g.textContent = busy ? "처리 중…" : (fresh() ? "텔레그램으로 로그인" : "준비 중…"); } }
+  function dropNonce() { pre = null; preGen++; clearTimeout(preTimer); }
+  // silent=true(주기 갱신)이면 기존 nonce를 새것이 올 때까지 유지한다.
+  function prefetch(silent) {
+    var gen = ++preGen;
+    clearTimeout(preTimer);
+    if (!silent) pre = null;
+    syncGo();
+    post({ action: "nonce" }).then(function (n) {
+      if (gen !== preGen) return;
+      if (!n || !n.nonce || !n.nonceToken) throw new Error("nonce");
+      pre = { nonce: n.nonce, nonceToken: n.nonceToken, at: Date.now() };
+      preTimer = setTimeout(function () { prefetch(true); }, NONCE_MS);
+      var m = box.querySelector(".msg"); if (!busy && m && m.classList.contains("err") && /네트워크/.test(m.textContent)) msg("");
+      syncGo();
+    }).catch(function () {
+      if (gen !== preGen) return;
+      if (!silent) pre = null;
+      msg(NETERR + " 잠시 후 자동으로 다시 시도합니다.", "err");
+      syncGo();
+      preTimer = setTimeout(function () { prefetch(silent); }, 5000);
+    });
+  }
+  // 백그라운드에서 타이머가 멈췄다 돌아온 경우 대비
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && box.querySelector("#go") && !busy && pre && !fresh()) prefetch(false);
+  });
 
   function viewLogin(err) {
     linkToken = null;
     box.innerHTML = '<p>' + esc(INTRO) + '</p><button class="btn full" id="go" type="button">텔레그램으로 로그인</button><p class="msg ' + (err ? "err" : "") + '" role="status"></p>';
     if (err) msg(err, "err");
     box.querySelector("#go").addEventListener("click", start);
+    prefetch(false);
   }
   // 서버 응답의 member 만 표시한다(별칭·성부). 브라우저에서 디코딩한 값은 쓰지 않는다.
   function viewOk(member) {
+    dropNonce();
     box.innerHTML = '<p class="ok-t">✅ 로그인 성공 — ' + esc(member && member.alias) + '님 (' + esc(member && member.part) + ')</p>' +
       '<p class="muted">회비 현황은 준비 중입니다.</p><button class="btn sub" id="out" type="button">로그아웃</button>';
     box.querySelector("#out").addEventListener("click", function () { store.del(); viewLogin(); });
   }
   function viewFail(text) {
+    dropNonce();
     box.innerHTML = '<p class="msg err" role="status"></p><button class="btn full" id="retry" type="button">다시 시도</button>';
     msg(text, "err");
     box.querySelector("#retry").addEventListener("click", function () { viewLogin(); });
   }
   function viewLink() {
+    dropNonce();
     box.innerHTML = '<p>전화번호 제공 없이 로그인하셨어요. 단원명부와 연결하려면 아래를 입력해 주세요.</p>' +
       '<form id="lf" autocomplete="off"><label for="nm">이름</label><input id="nm" name="name" type="text" maxlength="30" required>' +
       '<label for="p4">전화번호 뒤 4자리</label><input id="p4" name="phone4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>' +
@@ -100,28 +138,31 @@
     fromLink ? msg("응답을 이해하지 못했어요.", "err") : viewFail("응답을 이해하지 못했어요.");
   }
 
+  // 클릭 핸들러: 비동기 대기 없이 동기적으로 팝업을 연다(미리 받아 둔 nonce 사용).
   function start() {
     if (busy) return;
+    if (!fresh()) { syncGo(); prefetch(false); return; }
     if (!(window.Telegram && Telegram.Login && Telegram.Login.auth)) { msg("텔레그램 로그인 스크립트를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", "err"); return; }
-    setBusy(true); msg("로그인 준비 중…");
-    post({ action: "nonce" }).then(function (n) {
-      if (!n || !n.nonce || !n.nonceToken) throw new Error("nonce");
-      var called = false;
-      Telegram.Login.auth({ client_id: Number(cfg.clientId), scope: ["profile", "phone"], lang: "ko", nonce: n.nonce }, function (result) {
-        if (called) return; called = true;
-        if (!result || result.error || !result.id_token) {
-          setBusy(false);
-          msg("로그인이 취소되었거나 팝업이 열리지 않았어요. 팝업 차단을 해제하거나 브라우저에서 열어 주세요." + (result && result.error ? " (" + String(result.error).slice(0, 80) + ")" : ""), "err");
-          return;
-        }
-        msg("확인 중…");
-        post({ action: "tg_login", nonceToken: n.nonceToken, id_token: result.id_token })
-          .then(function (r) { setBusy(false); done(r, false); })
-          .catch(function () { setBusy(false); msg(NETERR, "err"); });
-      });
-      // 팝업이 막혀 콜백이 오지 않는 경우를 대비해 버튼을 되살린다
-      setTimeout(function () { if (!called && busy) { setBusy(false); msg("팝업이 보이지 않나요? 팝업 차단을 해제하거나 브라우저에서 열어 주세요.", "err"); } }, 15000);
-    }).catch(function () { setBusy(false); msg(NETERR, "err"); });
+    var n = pre; dropNonce(); // nonce는 한 번만 쓴다
+    var called = false;
+    setBusy(true); msg("텔레그램 창에서 로그인해 주세요…");
+    var timer = setTimeout(function () {
+      if (called) return;
+      setBusy(false); msg("팝업이 보이지 않나요? 팝업 차단을 해제하거나 브라우저에서 열어 주세요.", "err"); prefetch(false);
+    }, 15000);
+    Telegram.Login.auth({ client_id: Number(cfg.clientId), scope: ["profile", "phone"], lang: "ko", nonce: n.nonce }, function (result) {
+      if (called) return; called = true; clearTimeout(timer);
+      if (!result || result.error || !result.id_token) {
+        setBusy(false);
+        msg("로그인이 취소되었거나 팝업이 열리지 않았어요. 팝업 차단을 해제하거나 브라우저에서 열어 주세요." + (result && result.error ? " (" + String(result.error).slice(0, 80) + ")" : ""), "err");
+        prefetch(false);
+        return;
+      }
+      msg("확인 중…");
+      post({ action: "tg_login", nonceToken: n.nonceToken, id_token: result.id_token })
+        .then(function (r) { setBusy(false); done(r, false); })
+        .catch(function () { setBusy(false); msg(NETERR, "err"); prefetch(false); });
+    });
   }
 
   function boot() {

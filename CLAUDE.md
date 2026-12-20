@@ -53,6 +53,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `data/auth.json`(`enabled`, `endpoint`=웹앱 주소, `clientId`=텔레그램 Client ID)은 둘 다 공개값이라 저장소에 둔다. endpoint나 clientId가 비면 "로그인 준비 중"만 보인다.
 - **비밀값(봇 토큰, Client Secret, 세션 서명 비밀값)은 저장소에 두지 않는다.** Apps Script 프로젝트의 스크립트 속성에만 보관한다. `Code.gs`도 저장소에 없다.
 - 이름·전화번호는 Apps Script 응답으로만 오가며 화면·저장소·localStorage에 두지 않는다(화면 표시는 응답의 `member`의 별칭·성부만). 브라우저에서 디코딩한 `result.user`는 쓰지 않는다. 세션은 localStorage `yeoleomolo.session`에 문자열만 저장한다.
+- **팝업 차단 방지**: 모바일 브라우저는 클릭 직후 동기적으로 연 팝업만 허용한다. 그래서 로그인 화면이 뜬 동안 `nonce`를 미리 받아 두고(받기 전에는 버튼 비활성화·"준비 중…"), 클릭 핸들러에서는 `await` 없이 바로 `Telegram.Login.auth`를 호출한다. nonce는 10분 유효하므로 9분마다 재발급하고, 한 번 쓰거나 취소·실패하면 새로 받는다. 클릭 핸들러에 비동기 대기를 끼워 넣지 않는다.
+- **BotFather Allowed URLs**: `telegram-login.js`는 `redirect_uri`를 `location.origin + location.pathname`으로 자동 설정한다(코드 변경 불필요). 따라서 로그인 페이지의 **전체 주소를 BotFather Allowed URLs에 등록**해야 한다. 현재 등록: `https://yeoleomolo.github.io/telgrm/test/dues.html`. **정식 전환으로 `dues.html` 경로가 바뀌면 새 주소를 반드시 추가 등록한다**(미등록이면 로그인이 실패한다).
 - 페이지에 `Cross-Origin-Opener-Policy`를 두지 않는다(로그인 팝업이 깨진다). scope에 `write`를 넣지 않는다.
 - 로그인 이후 회비 표시는 아직 구현되지 않았다("회비 현황은 준비 중").
 

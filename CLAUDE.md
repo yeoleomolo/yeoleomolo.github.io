@@ -17,8 +17,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `data/notes.json`, `data/notes/<YYYY-MM-DD>.txt` — **자동 생성 파일, 직접 수정 금지.** 드라이브 연습 해설(수업요약)에서 만든다. 아래 "연습 해설" 섹션 참고.
 - `data/focus-songs.txt` — 집중노래 목록(운영진이 직접 수정하는 파일). 형식과 수정 방법은 아래 "집중노래 목록" 섹션 참고.
 - `data/yearend.json` — 공지 페이지 "2026년을 보내며" 메시지 입력 설정(`enabled`, `endpoint`=Apps Script 웹앱 주소, `until`=KST 마감일). `enabled`가 false이거나 endpoint가 비었거나 마감일이 지나면 섹션이 숨는다. **행사 종료 후 `enabled`를 false로 바꾼다.**
-- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `build-notes.mjs`·`notes-parse.mjs`(연습 해설 수집·파싱), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다.
-- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`와 `build-notes.mjs`를 돌려 음원 목록이나 해설이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`).
+- `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `build-notes.mjs`·`notes-parse.mjs`(연습 해설 수집·파싱), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다. 게시판용으로 `board-parse.mjs`(파일명·제목·태그 파싱), `build-board.mjs`(공지·노트 수집), `board.test.mjs`가 있다.
+- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`와 `build-notes.mjs`를 돌려 음원 목록이나 해설이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`). 게시판 수집(`build-board.mjs`) 단계가 추가되어 있고 Variable `DRIVE_SITE_FOLDER_ID`(`02.Site` 폴더 ID)가 필요하다. 이 단계는 `continue-on-error`라 실패해도 음원 갱신은 계속된다.
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).
 - `book/TheGobalForest/` — 책 관련 독립 페이지들(디렉터리 이름의 철자에 주의).
@@ -29,6 +29,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 콘텐츠는 한국어(`lang="ko"`)이며, 폰트는 Google Fonts 또는 시스템 한글 폰트 스택을 사용한다.
 - 공용 이미지는 `assets/img`, `assets/icon`에 두고, 페이지 전용 이미지는 해당 페이지 옆에 둔다.
+
+## 테스트 환경 (`telgrm/test/`)
+
+- `telgrm/test/` = **테스트 환경**이다. 새 기능(공통 메뉴, 공지사항·연습노트 게시판, 회비현황 로그인)을 여기서 먼저 검증한다. **정식 전환은 별도 전환 커밋**으로 한다(기존 `telgrm/notice.html` 등을 교체·연결하는 작업을 이 커밋에서 하지 않는다).
+- 테스트 페이지는 `noindex`이고 상단에 "🧪 테스트 페이지 — 단원 공지는 여기" 띠(기존 `notice.html` 링크)가 있다. 기존 페이지에서 테스트 페이지로 링크하지 않는다.
+- 테스트 환경 작업 중에는 기존 `telgrm/notice.html`, `telgrm/tracks.html`, 기존 data 파일(`tracks.json`, `notes.json`, `schedule.json` 등)을 수정하지 않는다. 테스트 연습노트의 "🎧 음원" 탭은 `../tracks.html`로 링크만 건다.
+- 페이지: `notice.html`(공지사항. "📌 고정 공지" 카드는 자리만 있고 정식 전환 때 기존 내용을 채운다), `notes.html`(연습노트), `dues.html`(회비현황, 로그인). 데이터 경로는 `telgrm/test/` 기준 `../../data/`이다.
+- **공통 파일(페이지별 독립 스타일 원칙의 예외)**: `assets/site-nav.js`·`site-nav.css`(상단 공통 메뉴. `<script src="assets/site-nav.js" data-current="notice|notes|dues">`로 현재 탭 지정)와 `assets/board.js`·`board.css`(게시판 목록·검색·상세). 그 밖의 스타일은 페이지별 인라인이다.
+
+### 게시판 (공지·연습노트)
+
+- 원본은 구글드라이브 `02.Site/공지`, `02.Site/노트` 한 곳이다(폴더 이름은 `data/site-config.json`). `build-board.mjs`는 이 두 폴더 이름만 열고(화이트리스트), `02.Site`의 나머지 항목(`단원명부`, `회비/` 등)은 **읽지 않는다.**
+- 파일명은 `YYMMDD_이름.txt` 또는 `.md`여야 하며 날짜는 앞 6자리다. 규칙에 안 맞는 파일(예: `…txt의 사본`)은 건너뛰고 Job summary에 경고한다. 같은 날짜에 여러 개면 모두 게시한다.
+- 제목은 첫 번째 비어 있지 않고 해시태그만이 아닌 줄(앞 이모지 제거), 해시태그는 `tags`다. 텔레그램 MarkdownV2 이스케이프는 제거한다.
+- `data/notices.json`, `data/board-notes.json` — **자동 생성 파일, 직접 수정 금지.** `[{id, date, title, tags, body, sourceUrl}]` 최신순이며 노트는 구조 파싱 결과 `note`가 더해진다. 내용이 같으면 쓰지 않는다.
+- **공지·노트 원본에 단원 개인 이름·연락처·개인 지적을 쓰지 않는다.** 전문이 공개 사이트와 저장소, git 이력에 남는다.
+- 정식 전환 때 연습노트 원본 위치를 `11.날짜별수업/*/00.연습해설`·`01.연습해설요약`에서 `02.Site/노트`로 옮기고 옛 수집을 정리한다(아직 하지 않음).
+
+### 회비현황 로그인 (`dues.html`)
+
+- 구조: 텔레그램 로그인(OIDC, `https://oauth.telegram.org/js/telegram-login.js`) → 브라우저가 받은 `id_token`을 Apps Script 웹앱(단원명부 시트에 연결)에 보내 **서버에서 검증** → 단원명부와 연결. 옛 `telegram-widget.js`는 쓰지 않는다. 흐름은 `nonce` → `Telegram.Login.auth` → `tg_login`(`linked` / `need_link`→`link`) → 재방문 `me`이며, 모든 POST는 `Content-Type: text/plain;charset=utf-8`이다.
+- `data/auth.json`(`enabled`, `endpoint`=웹앱 주소, `clientId`=텔레그램 Client ID)은 둘 다 공개값이라 저장소에 둔다. endpoint나 clientId가 비면 "로그인 준비 중"만 보인다.
+- **비밀값(봇 토큰, Client Secret, 세션 서명 비밀값)은 저장소에 두지 않는다.** Apps Script 프로젝트의 스크립트 속성에만 보관한다. `Code.gs`도 저장소에 없다.
+- 이름·전화번호는 Apps Script 응답으로만 오가며 화면·저장소·localStorage에 두지 않는다(화면 표시는 응답의 `member`의 별칭·성부만). 브라우저에서 디코딩한 `result.user`는 쓰지 않는다. 세션은 localStorage `yeoleomolo.session`에 문자열만 저장한다.
+- 페이지에 `Cross-Origin-Opener-Policy`를 두지 않는다(로그인 팝업이 깨진다). scope에 `write`를 넣지 않는다.
+- 로그인 이후 회비 표시는 아직 구현되지 않았다("회비 현황은 준비 중").
 
 ## 연습 해설 (수업요약)
 

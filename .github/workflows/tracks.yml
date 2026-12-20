@@ -16,9 +16,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
 
@@ -46,7 +46,8 @@ jobs:
       - name: 게시판(공지·노트) 생성 (실패해도 음원 목록 갱신은 진행)
         continue-on-error: true
         env:
-          DRIVE_SITE_FOLDER_ID: ${{ vars.DRIVE_SITE_FOLDER_ID }}
+          DRIVE_NOTICE_FOLDER_ID: ${{ vars.DRIVE_NOTICE_FOLDER_ID }}
+          DRIVE_NOTE_FOLDER_ID: ${{ vars.DRIVE_NOTE_FOLDER_ID }}
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: node scripts/build-board.mjs

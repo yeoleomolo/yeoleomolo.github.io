@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `data/focus-songs.txt` — 집중노래 목록(운영진이 직접 수정하는 파일). 형식과 수정 방법은 아래 "집중노래 목록" 섹션 참고.
 - `data/yearend.json` — 공지 페이지 "2026년을 보내며" 메시지 입력 설정(`enabled`, `endpoint`=Apps Script 웹앱 주소, `until`=KST 마감일). `enabled`가 false이거나 endpoint가 비었거나 마감일이 지나면 섹션이 숨는다. **행사 종료 후 `enabled`를 false로 바꾼다.**
 - `scripts/` — `parse.mjs`(파일명 파서), `build-tracks.mjs`(Drive 수집), `build-notes.mjs`·`notes-parse.mjs`(연습 해설 수집·파싱), `check-focus.mjs`(집중노래 검증, 경고만), `*.test.mjs`(`node --test 'scripts/*.test.mjs'`). 외부 의존성 없이 Node 24의 `fetch`만 쓴다. 게시판용으로 `board-parse.mjs`(파일명·제목·태그 파싱), `build-board.mjs`(공지·노트 수집), `board.test.mjs`가 있다.
-- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`와 `build-notes.mjs`를 돌려 음원 목록이나 해설이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`). 게시판 수집(`build-board.mjs`) 단계가 추가되어 있고 Variable `DRIVE_SITE_FOLDER_ID`(`02.Site` 폴더 ID)가 필요하다. 이 단계는 `continue-on-error`라 실패해도 음원 갱신은 계속된다.
+- `.github/workflows/tracks.yml` — 매일 KST 06:00와 수동 실행으로 `build-tracks.mjs`와 `build-notes.mjs`를 돌려 음원 목록이나 해설이 바뀌었을 때만 `github-actions[bot]`으로 커밋·푸시한다. 필요한 설정: Variable `DRIVE_ROOT_FOLDER_ID`, Secret `GOOGLE_API_KEY`(또는 `GDRIVE_SA_JSON`). 게시판 수집(`build-board.mjs`) 단계가 추가되어 있고 Variable `DRIVE_NOTICE_FOLDER_ID`(공지 폴더 ID), `DRIVE_NOTE_FOLDER_ID`(노트 폴더 ID)가 필요하다. 이 단계는 `continue-on-error`라 실패해도 음원 갱신은 계속된다.
 - `2026/416/index.html` — 2026-04-16 공연 안내 페이지(og:image용 `cover.jpg`를 상대 경로로 참조).
 - `2025/invite.01.html` — 2025년 초대장 페이지(이미지는 `assets/img/`).
 - `book/TheGobalForest/` — 책 관련 독립 페이지들(디렉터리 이름의 철자에 주의).
@@ -40,7 +40,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 게시판 (공지·연습노트)
 
-- 원본은 구글드라이브 `02.Site/공지`, `02.Site/노트` 한 곳이다(폴더 이름은 `data/site-config.json`). `build-board.mjs`는 이 두 폴더 이름만 열고(화이트리스트), `02.Site`의 나머지 항목(`단원명부`, `회비/` 등)은 **읽지 않는다.**
+- 원본은 구글드라이브 `02.Site/공지`, `02.Site/노트` 한 곳이다. `02.Site` 자체는 비공개(API 키로 조회 불가)이며 **계속 비공개로 둔다.** `build-board.mjs`는 폴더 이름을 찾지 않고 Variable `DRIVE_NOTICE_FOLDER_ID`, `DRIVE_NOTE_FOLDER_ID`로 받은 두 폴더의 파일만 읽는다(두 폴더만 링크 공유). `02.Site`와 나머지 항목(`단원명부`, `회비/` 등)은 **조회하지 않는다.** 파일명 비교는 유니코드 NFC로 정규화한다(macOS에서 만든 한글 이름 대비).
 - 파일명은 `YYMMDD_이름.txt` 또는 `.md`여야 하며 날짜는 앞 6자리다. 규칙에 안 맞는 파일(예: `…txt의 사본`)은 건너뛰고 Job summary에 경고한다. 같은 날짜에 여러 개면 모두 게시한다.
 - 제목은 첫 번째 비어 있지 않고 해시태그만이 아닌 줄(앞 이모지 제거), 해시태그는 `tags`다. 텔레그램 MarkdownV2 이스케이프는 제거한다.
 - `data/notices.json`, `data/board-notes.json` — **자동 생성 파일, 직접 수정 금지.** `[{id, date, title, tags, body, sourceUrl}]` 최신순이며 노트는 구조 파싱 결과 `note`가 더해진다. 내용이 같으면 쓰지 않는다.

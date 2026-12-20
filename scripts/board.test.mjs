@@ -58,24 +58,26 @@ test('buildBoard: 규칙 밖 파일은 경고, 최신순, 같은 날짜 여러 �
   assert.ok(warnings[0].includes('사본'));
 });
 
-test('화이트리스트: 설정 밖 폴더는 열지 않는다', async () => {
+test('폴더 ID로만 조회한다: 02.Site·다른 폴더는 조회하지 않는다', async () => {
   const { driveBoardSource } = await import('./build-board.mjs');
-  const opened = [];
+  const queries = [];
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    const q = new URL(url).searchParams.get('q');
-    opened.push(q);
-    const files = q.includes("in parents and mimeType = 'application/vnd.google-apps.folder'") && q.startsWith("'SITE'")
-      ? [{ id: 'f1', name: '공지' }, { id: 'f2', name: '단원명부' }, { id: 'f3', name: '회비' }] : [];
-    return { ok: true, json: async () => ({ files }) };
-  };
+  globalThis.fetch = async (url) => { queries.push(new URL(url).searchParams.get('q')); return { ok: true, json: async () => ({ files: [] }) }; };
   try {
-    await driveBoardSource({ query: {}, headers: {} }, 'SITE').listFolder('공지');
+    await driveBoardSource({ query: {}, headers: {} }).listFolder('NOTICE_ID');
   } finally { globalThis.fetch = realFetch; }
-  assert.ok(opened.some((q) => q.startsWith("'f1'")));
-  assert.ok(!opened.some((q) => q.startsWith("'f2'") || q.startsWith("'f3'")));
+  assert.equal(queries.length, 1);
+  assert.ok(queries[0].startsWith("'NOTICE_ID' in parents"));
 });
 
-test('폴더가 없으면 오류(기존 파일 유지)', async () => {
-  await assert.rejects(buildBoard({ listFolder: async () => null }, '공지'), /찾지 못했다/);
+test('분해형(NFD) 한글 파일명도 규칙에 맞는다', () => {
+  const nfd = '990101_안내.txt'.normalize('NFD');
+  assert.ok(parseBoardName(nfd));
+  assert.equal(makeId(nfd, '990101'), makeId(nfd.normalize('NFC'), '990101'));
+  const p = makePost({ id: 'X', name: '990101_가나다.txt'.normalize('NFD') }, 'ABC');
+  assert.equal(p.date, '2099-01-01');
+});
+
+test('폴더를 읽지 못하면 오류(기존 파일 유지)', async () => {
+  await assert.rejects(buildBoard({ listFolder: async () => null }, 'ID', { label: '공지' }), /읽지 못했다/);
 });

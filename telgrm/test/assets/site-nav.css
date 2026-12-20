@@ -1,0 +1,13 @@
+/* 테스트 환경 공통 상단 메뉴 (페이지별 독립 스타일 원칙의 예외: 메뉴만 공유) */
+.sn-test{background:#2b2622;color:#fff;font-size:13px;text-align:center;padding:8px 12px;
+  padding-top:max(8px,env(safe-area-inset-top))}
+.sn-test a{color:#ffd9cf;font-weight:700;text-decoration:underline}
+.sn{position:sticky;top:0;z-index:50;background:#fffdf9;border-bottom:1px solid #e6ddd1;
+  font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.sn-in{max-width:720px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+.sn-brand{display:flex;align-items:center;gap:8px;padding:8px 0 0;font-weight:800;font-size:15px;color:#2b2622;text-decoration:none}
+.sn-brand img{width:24px;height:24px;border-radius:6px}
+.sn-tabs{display:flex}
+.sn-tab{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 6px;
+  font-size:15px;font-weight:700;color:#7a7068;text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+.sn-tab[aria-current="page"]{color:#8a3b2e;border-bottom-color:#8a3b2e}

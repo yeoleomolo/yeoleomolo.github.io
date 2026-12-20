@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#8a3b2e">
 <link rel="icon" type="image/png" href="../logo.png">
 <link rel="stylesheet" href="assets/site-nav.css">
+<link rel="stylesheet" href="assets/board.css">
 <style>
   :root{--bg:#f7f3ec;--card:#fffdf9;--ink:#2b2622;--muted:#7a7068;--accent:#8a3b2e;--accent-soft:#f3e3dc;--line:#e6ddd1}
   *{box-sizing:border-box}
@@ -28,7 +29,9 @@
     <summary>📌 고정 공지</summary>
     <p class="muted">(자리) 정식 전환 때 기존 공지 내용을 채웁니다.</p>
   </details>
-  <div id="board" style="margin-top:20px"><p class="muted">공지 게시판은 3단계에서 연결됩니다.</p></div>
+  <div id="board" style="margin-top:20px"></div>
 </div>
+<script src="assets/board.js"></script>
+<script>Board.init({ el: "#board", url: "../../data/notices.json", kind: "notice" });</script>
 </body>
 </html>

@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#8a3b2e">
 <link rel="icon" type="image/png" href="../logo.png">
 <link rel="stylesheet" href="assets/site-nav.css">
+<link rel="stylesheet" href="assets/board.css">
 <style>
   :root{--bg:#f7f3ec;--card:#fffdf9;--ink:#2b2622;--muted:#7a7068;--accent:#8a3b2e;--accent-soft:#f3e3dc;--line:#e6ddd1}
   *{box-sizing:border-box}
@@ -24,7 +25,10 @@
 <script src="assets/site-nav.js" data-current="notes"></script>
 <div class="wrap">
   <h1>연습노트</h1>
-  <div id="board"><p class="muted">노트 게시판은 3단계에서 연결됩니다.</p></div>
+  <div class="bd-sub"><a href="notes.html" aria-current="page">📝 노트</a><a href="../tracks.html">🎧 음원</a></div>
+  <div id="board"></div>
 </div>
+<script src="assets/board.js"></script>
+<script>Board.init({ el: "#board", url: "../../data/board-notes.json", kind: "note" });</script>
 </body>
 </html>

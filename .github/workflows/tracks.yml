@@ -43,6 +43,14 @@ jobs:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
         run: node scripts/build-notes.mjs
 
+      - name: 게시판(공지·노트) 생성 (실패해도 음원 목록 갱신은 진행)
+        continue-on-error: true
+        env:
+          DRIVE_SITE_FOLDER_ID: ${{ vars.DRIVE_SITE_FOLDER_ID }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+        run: node scripts/build-board.mjs
+
       - name: 변경 시에만 커밋·푸시
         run: |
           # generatedAt 만 바뀐 경우는 변경으로 보지 않는다.
@@ -58,6 +66,8 @@ jobs:
             fi
           done
           [ -z "$(git status --porcelain -- data/notes)" ] || changed=1
+          # 게시판 JSON은 내용이 같으면 스크립트가 쓰지 않으므로 git 상태만 본다.
+          [ -z "$(git status --porcelain -- data/notices.json data/board-notes.json)" ] || changed=1
           if [ "$changed" = 0 ]; then
             echo "변경 없음"
             exit 0
@@ -67,6 +77,9 @@ jobs:
           git add data/tracks.json
           for p in data/notes.json data/notes; do
             [ ! -e "$p" ] || git add -A -- "$p"
+          done
+          for p in data/notices.json data/board-notes.json; do
+            [ ! -e "$p" ] || git add -- "$p"
           done
           git commit -m "수정: 수업음원 목록 자동 갱신 ($(TZ=Asia/Seoul date +%F))"
           git pull --rebase

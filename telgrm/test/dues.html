@@ -17,6 +17,15 @@
   h1{font-size:24px;margin:0 0 16px;font-weight:800;letter-spacing:-.02em}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
   .muted{color:var(--muted);font-size:14px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font:inherit;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:10px;cursor:pointer}
+  .btn.sub{color:var(--accent);background:var(--accent-soft)}
+  .btn:disabled{opacity:.6;cursor:default}
+  .btn.full{width:100%}
+  #login label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+  #login input{width:100%;min-height:44px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px}
+  .msg{font-size:14px;margin:10px 0 0;min-height:20px;overflow-wrap:anywhere}
+  .msg.ok{color:#2f6b4f}.msg.err{color:#b3261e}
+  .ok-t{font-size:17px;font-weight:800;margin:0 0 6px}
   details.card summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:flex;align-items:center}
 </style>
 </head>
@@ -24,7 +33,111 @@
 <script src="assets/site-nav.js" data-current="dues"></script>
 <div class="wrap">
   <h1>회비현황</h1>
-  <div class="card" id="login"><p class="muted">로그인 준비 중입니다.</p></div>
+  <div class="card" id="login"><p class="muted">불러오는 중…</p></div>
 </div>
+<script async src="https://oauth.telegram.org/js/telegram-login.js?6"></script>
+<script>
+(function () {
+  var KEY = "yeoleomolo.session";
+  var box = document.getElementById("login");
+  var cfg = null, busy = false, linkToken = null;
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var store = {
+    get: function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
+    set: function (v) { try { localStorage.setItem(KEY, v); } catch (e) {} },
+    del: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
+  };
+  var INTRO = "회비현황은 본인 것만 볼 수 있어요. 텔레그램으로 로그인해 주세요. (처음 한 번, 텔레그램에서 전화번호 제공에 동의해 주시면 단원명부와 자동으로 연결됩니다. 전화번호는 확인에만 쓰고 저장하지 않습니다.)";
+
+  // 모든 POST는 text/plain (Apps Script 단순 요청)
+  function post(body) {
+    return fetch(cfg.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  var NETERR = "네트워크 오류가 발생했어요. 연결을 확인하고 다시 시도해 주세요.";
+
+  function msg(text, cls) { var m = box.querySelector(".msg"); if (m) { m.textContent = text || ""; m.className = "msg " + (cls || ""); } }
+  function setBusy(b) { busy = b; [].forEach.call(box.querySelectorAll("button"), function (x) { x.disabled = b; }); }
+
+  function viewLogin(err) {
+    linkToken = null;
+    box.innerHTML = '<p>' + esc(INTRO) + '</p><button class="btn full" id="go" type="button">텔레그램으로 로그인</button><p class="msg ' + (err ? "err" : "") + '" role="status"></p>';
+    if (err) msg(err, "err");
+    box.querySelector("#go").addEventListener("click", start);
+  }
+  // 서버 응답의 member 만 표시한다(별칭·성부). 브라우저에서 디코딩한 값은 쓰지 않는다.
+  function viewOk(member) {
+    box.innerHTML = '<p class="ok-t">✅ 로그인 성공 — ' + esc(member && member.alias) + '님 (' + esc(member && member.part) + ')</p>' +
+      '<p class="muted">회비 현황은 준비 중입니다.</p><button class="btn sub" id="out" type="button">로그아웃</button>';
+    box.querySelector("#out").addEventListener("click", function () { store.del(); viewLogin(); });
+  }
+  function viewFail(text) {
+    box.innerHTML = '<p class="msg err" role="status"></p><button class="btn full" id="retry" type="button">다시 시도</button>';
+    msg(text, "err");
+    box.querySelector("#retry").addEventListener("click", function () { viewLogin(); });
+  }
+  function viewLink() {
+    box.innerHTML = '<p>전화번호 제공 없이 로그인하셨어요. 단원명부와 연결하려면 아래를 입력해 주세요.</p>' +
+      '<form id="lf" autocomplete="off"><label for="nm">이름</label><input id="nm" name="name" type="text" maxlength="30" required>' +
+      '<label for="p4">전화번호 뒤 4자리</label><input id="p4" name="phone4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>' +
+      '<p class="msg" role="status"></p><button class="btn full" type="submit">연결하기</button></form>';
+    box.querySelector("#lf").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (busy) return;
+      var name = box.querySelector("#nm").value.trim(), p4 = box.querySelector("#p4").value.trim();
+      if (!name || !/^[0-9]{4}$/.test(p4)) { msg("이름과 전화번호 뒤 4자리(숫자)를 확인해 주세요.", "err"); return; }
+      setBusy(true); msg("확인 중…");
+      post({ action: "link", linkToken: linkToken, name: name, phone4: p4 })
+        .then(function (r) { setBusy(false); done(r, true); })
+        .catch(function () { setBusy(false); msg(NETERR, "err"); });
+    });
+  }
+  // tg_login / link 응답 처리
+  function done(r, fromLink) {
+    if (!r || r.ok === false) { var t = (r && r.error) || "로그인에 실패했어요."; fromLink ? msg(t, "err") : viewFail(t); return; }
+    if (r.status === "linked" && r.session) { store.set(r.session); viewOk(r.member); return; }
+    if (r.status === "need_link" && r.linkToken) { linkToken = r.linkToken; viewLink(); return; }
+    fromLink ? msg("응답을 이해하지 못했어요.", "err") : viewFail("응답을 이해하지 못했어요.");
+  }
+
+  function start() {
+    if (busy) return;
+    if (!(window.Telegram && Telegram.Login && Telegram.Login.auth)) { msg("텔레그램 로그인 스크립트를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", "err"); return; }
+    setBusy(true); msg("로그인 준비 중…");
+    post({ action: "nonce" }).then(function (n) {
+      if (!n || !n.nonce || !n.nonceToken) throw new Error("nonce");
+      var called = false;
+      Telegram.Login.auth({ client_id: Number(cfg.clientId), scope: ["profile", "phone"], lang: "ko", nonce: n.nonce }, function (result) {
+        if (called) return; called = true;
+        if (!result || result.error || !result.id_token) {
+          setBusy(false);
+          msg("로그인이 취소되었거나 팝업이 열리지 않았어요. 팝업 차단을 해제하거나 브라우저에서 열어 주세요." + (result && result.error ? " (" + String(result.error).slice(0, 80) + ")" : ""), "err");
+          return;
+        }
+        msg("확인 중…");
+        post({ action: "tg_login", nonceToken: n.nonceToken, id_token: result.id_token })
+          .then(function (r) { setBusy(false); done(r, false); })
+          .catch(function () { setBusy(false); msg(NETERR, "err"); });
+      });
+      // 팝업이 막혀 콜백이 오지 않는 경우를 대비해 버튼을 되살린다
+      setTimeout(function () { if (!called && busy) { setBusy(false); msg("팝업이 보이지 않나요? 팝업 차단을 해제하거나 브라우저에서 열어 주세요.", "err"); } }, 15000);
+    }).catch(function () { setBusy(false); msg(NETERR, "err"); });
+  }
+
+  function boot() {
+    var s = store.get();
+    if (!s) { viewLogin(); return; }
+    box.innerHTML = '<p class="muted">로그인 확인 중…</p>';
+    post({ action: "me", session: s }).then(function (r) {
+      if (r && r.ok !== false && r.member) viewOk(r.member); else { store.del(); viewLogin(); }
+    }).catch(function () { viewLogin(NETERR); }); // 네트워크 실패 때는 세션을 지우지 않는다
+  }
+
+  fetch("../../data/auth.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (c) {
+    if (!c.enabled || !c.endpoint || !c.clientId) throw 0;
+    cfg = c; boot();
+  }).catch(function () { box.innerHTML = '<p class="muted">로그인 준비 중입니다.</p>'; });
+})();
+</script>
 </body>
 </html>

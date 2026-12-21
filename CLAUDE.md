@@ -49,13 +49,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 회비현황 로그인 (`dues.html`)
 
-- 구조: 텔레그램 로그인(OIDC, `https://oauth.telegram.org/js/telegram-login.js`) → 브라우저가 받은 `id_token`을 Apps Script 웹앱(단원명부 시트에 연결)에 보내 **서버에서 검증** → 단원명부와 연결. 옛 `telegram-widget.js`는 쓰지 않는다. 흐름은 `nonce` → `Telegram.Login.auth` → `tg_login`(`linked` / `need_link`→`link`) → 재방문 `me`이며, 모든 POST는 `Content-Type: text/plain;charset=utf-8`이다.
+- 구조: 텔레그램 OIDC **Authorization Code + PKCE**(같은 창 이동, 팝업 없음). 버튼 → `https://oauth.telegram.org/auth`(`response_type=code`, `scope=openid profile phone`, `code_challenge_method=S256`)로 이동 → `dues.html?code=…&state=…`로 돌아옴 → `code`·`code_verifier`·`redirect_uri`를 Apps Script 웹앱(단원명부 시트에 연결)에 보내 **서버가 Client Secret으로 토큰 교환·검증** → 단원명부와 연결. 흐름은 `tg_code`(`linked` / `need_link`→`link`) → 재방문 `me`이며, 모든 POST는 `Content-Type: text/plain;charset=utf-8`이다. 휴대폰(특히 텔레그램 앱 안 브라우저)은 팝업을 열 수 없어 모든 기기에서 이 방식을 쓴다.
 - `data/auth.json`(`enabled`, `endpoint`=웹앱 주소, `clientId`=텔레그램 Client ID)은 둘 다 공개값이라 저장소에 둔다. endpoint나 clientId가 비면 "로그인 준비 중"만 보인다.
 - **비밀값(봇 토큰, Client Secret, 세션 서명 비밀값)은 저장소에 두지 않는다.** Apps Script 프로젝트의 스크립트 속성에만 보관한다. `Code.gs`도 저장소에 없다.
 - 이름·전화번호는 Apps Script 응답으로만 오가며 화면·저장소·localStorage에 두지 않는다(화면 표시는 응답의 `member`의 별칭·성부만). 브라우저에서 디코딩한 `result.user`는 쓰지 않는다. 세션은 localStorage `yeoleomolo.session`에 문자열만 저장한다.
-- **팝업 차단 방지**: 모바일 브라우저는 클릭 직후 동기적으로 연 팝업만 허용한다. 그래서 로그인 화면이 뜬 동안 `nonce`를 미리 받아 두고(받기 전에는 버튼 비활성화·"준비 중…"), 클릭 핸들러에서는 `await` 없이 바로 `Telegram.Login.auth`를 호출한다. nonce는 10분 유효하므로 9분마다 재발급하고, 한 번 쓰거나 취소·실패하면 새로 받는다. 클릭 핸들러에 비동기 대기를 끼워 넣지 않는다.
-- **BotFather Allowed URLs**: `telegram-login.js`는 `redirect_uri`를 `location.origin + location.pathname`으로 자동 설정한다(코드 변경 불필요). 따라서 로그인 페이지의 **전체 주소를 BotFather Allowed URLs에 등록**해야 한다. 현재 등록: `https://yeoleomolo.github.io/telgrm/test/dues.html`. **정식 전환으로 `dues.html` 경로가 바뀌면 새 주소를 반드시 추가 등록한다**(미등록이면 로그인이 실패한다).
-- 페이지에 `Cross-Origin-Opener-Policy`를 두지 않는다(로그인 팝업이 깨진다). scope에 `write`를 넣지 않는다.
+- PKCE 상태(`verifier`, `state`, `at`)는 sessionStorage `yeoleomolo.oauth`에 둔다. 돌아오면 성공·실패와 무관하게 **즉시** `history.replaceState`로 주소의 `code`·`state`·`error`를 지우고 sessionStorage 항목을 삭제한다. state 불일치·저장값 없음·10분 경과는 "로그인을 다시 시도해 주세요", `error` 파라미터는 "로그인이 취소되었습니다".
+- **팝업 방식은 서버만 지원, 페이지에서는 제거**: Apps Script의 `nonce`·`tg_login` 액션은 서버에 남아 있지만 `dues.html`에서는 팝업 로그인 코드와 `telegram-login.js`를 지웠다(이력 커밋 `949f69c` 참고).
+- **BotFather Redirect URIs**: `redirect_uri`는 `location.origin + location.pathname`(쿼리·해시 없음)이며 BotFather에 등록된 값과 **정확히 일치**해야 한다. 현재 등록: `https://yeoleomolo.github.io/telgrm/test/dues.html`. **정식 전환으로 경로가 바뀌면 `https://yeoleomolo.github.io/telgrm/dues.html`을 반드시 추가 등록한다**(미등록이면 로그인이 실패한다).
+- **Apps Script 스크립트 속성**: `CLIENT_ID`, `CLIENT_SECRET`, `SESSION_SECRET`(그 밖의 봇 토큰 등 비밀값도 여기에만).
+- scope에 `write`를 넣지 않는다.
 - 로그인 이후 회비 표시는 아직 구현되지 않았다("회비 현황은 준비 중").
 
 ## 연습 해설 (수업요약)

@@ -35,7 +35,6 @@
   <h1>회비현황</h1>
   <div class="card" id="login"><p class="muted">불러오는 중…</p></div>
 </div>
-<script async src="https://oauth.telegram.org/js/telegram-login.js?6"></script>
 <script>
 (function () {
   var KEY = "yeoleomolo.session";
@@ -57,64 +56,85 @@
   var NETERR = "네트워크 오류가 발생했어요. 연결을 확인하고 다시 시도해 주세요.";
 
   function msg(text, cls) { var m = box.querySelector(".msg"); if (m) { m.textContent = text || ""; m.className = "msg " + (cls || ""); } }
-  function setBusy(b) { busy = b; [].forEach.call(box.querySelectorAll("button"), function (x) { x.disabled = b; }); syncGo(); }
+  function setBusy(b) { busy = b; [].forEach.call(box.querySelectorAll("button"), function (x) { x.disabled = b; }); }
 
-  // ---- nonce 미리 받기 ----
-  // 모바일 브라우저는 클릭 직후(비동기 대기 없이) 연 팝업만 허용한다. 그래서 로그인 화면이 떠 있는 동안
-  // nonce를 미리 받아 두고, 클릭 핸들러에서는 await 없이 바로 Telegram.Login.auth 를 호출한다.
-  // nonce 유효시간은 10분이므로 9분마다 새로 받고, 사용했거나 만료되면 다시 받는다.
-  var pre = null, preTimer = null, preGen = 0, NONCE_MS = 9 * 60 * 1000;
-  var fresh = function () { return pre && Date.now() - pre.at < NONCE_MS + 30000; };
-  function syncGo() { var g = box.querySelector("#go"); if (g) { g.disabled = busy || !fresh(); g.textContent = busy ? "처리 중…" : (fresh() ? "텔레그램으로 로그인" : "준비 중…"); } }
-  function dropNonce() { pre = null; preGen++; clearTimeout(preTimer); }
-  // silent=true(주기 갱신)이면 기존 nonce를 새것이 올 때까지 유지한다.
-  function prefetch(silent) {
-    var gen = ++preGen;
-    clearTimeout(preTimer);
-    if (!silent) pre = null;
-    syncGo();
-    post({ action: "nonce" }).then(function (n) {
-      if (gen !== preGen) return;
-      if (!n || !n.nonce || !n.nonceToken) throw new Error("nonce");
-      pre = { nonce: n.nonce, nonceToken: n.nonceToken, at: Date.now() };
-      preTimer = setTimeout(function () { prefetch(true); }, NONCE_MS);
-      var m = box.querySelector(".msg"); if (!busy && m && m.classList.contains("err") && /네트워크/.test(m.textContent)) msg("");
-      syncGo();
+  // ---- Authorization Code + PKCE (같은 창 이동) ----
+  // 버튼 → 텔레그램 로그인 페이지로 이동 → dues.html?code=…&state=… 로 돌아옴 → Apps Script(tg_code)가 Client Secret으로 교환.
+  var OAUTH = "yeoleomolo.oauth", OAUTH_MS = 10 * 60 * 1000;
+  var oauth = {
+    get: function () { try { return JSON.parse(sessionStorage.getItem(OAUTH) || "null"); } catch (e) { return null; } },
+    set: function (v) { try { sessionStorage.setItem(OAUTH, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    del: function () { try { sessionStorage.removeItem(OAUTH); } catch (e) {} }
+  };
+  function b64url(bytes) {
+    var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function rand(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+  function redirectUri() { return location.origin + location.pathname; } // BotFather Redirect URIs와 정확히 일치해야 함
+
+  function start() {
+    if (busy) return;
+    if (!(window.crypto && crypto.getRandomValues && crypto.subtle && window.TextEncoder)) { msg("이 브라우저에서는 로그인할 수 없어요. 다른 브라우저로 열어 주세요.", "err"); return; }
+    var verifier = rand(32), state = rand(16);
+    setBusy(true); msg("텔레그램 로그인 화면으로 이동합니다…");
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)).then(function (h) {
+      if (!oauth.set({ verifier: verifier, state: state, at: Date.now() })) throw new Error("storage");
+      location.href = "https://oauth.telegram.org/auth"
+        + "?client_id=" + encodeURIComponent(cfg.clientId)
+        + "&redirect_uri=" + encodeURIComponent(redirectUri())
+        + "&response_type=code"
+        + "&scope=" + encodeURIComponent("openid profile phone")
+        + "&state=" + state
+        + "&code_challenge=" + b64url(new Uint8Array(h))
+        + "&code_challenge_method=S256";
     }).catch(function () {
-      if (gen !== preGen) return;
-      if (!silent) pre = null;
-      msg(NETERR + " 잠시 후 자동으로 다시 시도합니다.", "err");
-      syncGo();
-      preTimer = setTimeout(function () { prefetch(silent); }, 5000);
+      setBusy(false);
+      msg("로그인을 시작하지 못했어요. 브라우저의 사이트 데이터 저장을 허용하거나 다른 브라우저로 열어 주세요.", "err");
     });
   }
-  // 백그라운드에서 타이머가 멈췄다 돌아온 경우 대비
-  document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && box.querySelector("#go") && !busy && pre && !fresh()) prefetch(false);
+  // 이동 후 뒤로 가기로 돌아온 경우(bfcache) 버튼을 다시 살린다
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted && box.querySelector("#go")) { setBusy(false); msg(""); }
   });
+
+  // 돌아왔을 때: 주소의 code·state를 즉시 지우고 sessionStorage도 지운 뒤(성공·실패 무관) 검증·교환한다.
+  function handleReturn() {
+    var q = new URLSearchParams(location.search);
+    var code = q.get("code"), state = q.get("state"), error = q.get("error");
+    if (!code && !error) return false;
+    var saved = oauth.get(); oauth.del();
+    ["code", "state", "error", "error_description"].forEach(function (k) { q.delete(k); });
+    var qs = q.toString();
+    try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); } catch (e) {}
+    if (error) { viewLogin("로그인이 취소되었습니다."); return true; }
+    // CSRF 방지: state 불일치·저장값 없음·10분 경과
+    if (!saved || !saved.verifier || saved.state !== state || !(Date.now() - saved.at <= OAUTH_MS)) { viewLogin("로그인을 다시 시도해 주세요."); return true; }
+    box.innerHTML = '<p class="muted">로그인 확인 중…</p>';
+    post({ action: "tg_code", code: code, code_verifier: saved.verifier, redirect_uri: redirectUri() })
+      .then(function (r) { done(r, false); })
+      .catch(function () { viewFail(NETERR); }); // code는 한 번만 쓸 수 있으므로 다시 로그인부터
+    return true;
+  }
 
   function viewLogin(err) {
     linkToken = null;
     box.innerHTML = '<p>' + esc(INTRO) + '</p><button class="btn full" id="go" type="button">텔레그램으로 로그인</button><p class="msg ' + (err ? "err" : "") + '" role="status"></p>';
     if (err) msg(err, "err");
     box.querySelector("#go").addEventListener("click", start);
-    prefetch(false);
   }
   // 서버 응답의 member 만 표시한다(별칭·성부). 브라우저에서 디코딩한 값은 쓰지 않는다.
   function viewOk(member) {
-    dropNonce();
     box.innerHTML = '<p class="ok-t">✅ 로그인 성공 — ' + esc(member && member.alias) + '님 (' + esc(member && member.part) + ')</p>' +
       '<p class="muted">회비 현황은 준비 중입니다.</p><button class="btn sub" id="out" type="button">로그아웃</button>';
     box.querySelector("#out").addEventListener("click", function () { store.del(); viewLogin(); });
   }
   function viewFail(text) {
-    dropNonce();
     box.innerHTML = '<p class="msg err" role="status"></p><button class="btn full" id="retry" type="button">다시 시도</button>';
     msg(text, "err");
     box.querySelector("#retry").addEventListener("click", function () { viewLogin(); });
   }
   function viewLink() {
-    dropNonce();
     box.innerHTML = '<p>전화번호 제공 없이 로그인하셨어요. 단원명부와 연결하려면 아래를 입력해 주세요.</p>' +
       '<form id="lf" autocomplete="off"><label for="nm">이름</label><input id="nm" name="name" type="text" maxlength="30" required>' +
       '<label for="p4">전화번호 뒤 4자리</label><input id="p4" name="phone4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>' +
@@ -130,7 +150,7 @@
         .catch(function () { setBusy(false); msg(NETERR, "err"); });
     });
   }
-  // tg_login / link 응답 처리
+  // tg_code / link 응답 처리
   function done(r, fromLink) {
     if (!r || r.ok === false) { var t = (r && r.error) || "로그인에 실패했어요."; fromLink ? msg(t, "err") : viewFail(t); return; }
     if (r.status === "linked" && r.session) { store.set(r.session); viewOk(r.member); return; }
@@ -138,34 +158,8 @@
     fromLink ? msg("응답을 이해하지 못했어요.", "err") : viewFail("응답을 이해하지 못했어요.");
   }
 
-  // 클릭 핸들러: 비동기 대기 없이 동기적으로 팝업을 연다(미리 받아 둔 nonce 사용).
-  function start() {
-    if (busy) return;
-    if (!fresh()) { syncGo(); prefetch(false); return; }
-    if (!(window.Telegram && Telegram.Login && Telegram.Login.auth)) { msg("텔레그램 로그인 스크립트를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", "err"); return; }
-    var n = pre; dropNonce(); // nonce는 한 번만 쓴다
-    var called = false;
-    setBusy(true); msg("텔레그램 창에서 로그인해 주세요…");
-    var timer = setTimeout(function () {
-      if (called) return;
-      setBusy(false); msg("팝업이 보이지 않나요? 팝업 차단을 해제하거나 브라우저에서 열어 주세요.", "err"); prefetch(false);
-    }, 15000);
-    Telegram.Login.auth({ client_id: Number(cfg.clientId), scope: ["profile", "phone"], lang: "ko", nonce: n.nonce }, function (result) {
-      if (called) return; called = true; clearTimeout(timer);
-      if (!result || result.error || !result.id_token) {
-        setBusy(false);
-        msg("로그인이 취소되었거나 팝업이 열리지 않았어요. 팝업 차단을 해제하거나 브라우저에서 열어 주세요." + (result && result.error ? " (" + String(result.error).slice(0, 80) + ")" : ""), "err");
-        prefetch(false);
-        return;
-      }
-      msg("확인 중…");
-      post({ action: "tg_login", nonceToken: n.nonceToken, id_token: result.id_token })
-        .then(function (r) { setBusy(false); done(r, false); })
-        .catch(function () { setBusy(false); msg(NETERR, "err"); prefetch(false); });
-    });
-  }
-
   function boot() {
+    if (handleReturn()) return;
     var s = store.get();
     if (!s) { viewLogin(); return; }
     box.innerHTML = '<p class="muted">로그인 확인 중…</p>';

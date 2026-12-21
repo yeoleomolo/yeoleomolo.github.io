@@ -27,6 +27,10 @@
   .msg.ok{color:#2f6b4f}.msg.err{color:#b3261e}
   .ok-t{font-size:17px;font-weight:800;margin:0 0 6px}
   details.card summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:flex;align-items:center}
+  .inapp{display:grid;gap:8px;margin-top:4px}
+  .inapp.sub{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .inapp .hint{margin:4px 0 0}
+  .dbg{position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0;padding:4px 8px;font:11px/1.4 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.72);overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -117,11 +121,71 @@
     return true;
   }
 
+  // ---- 텔레그램 앱 안 브라우저 감지 ----
+  // 앱 안 브라우저에서는 텔레그램 웹 로그인이 진행되지 않으므로 외부 브라우저로 열도록 안내한다(자동 이동 없음, 버튼으로만).
+  // sure: TelegramWebviewProxy 또는 UA에 "Telegram" / maybe: 다른 웹뷰로 보임(iOS UA에 "Safari/" 없음, Android "; wv)") / no
+  function detectInApp() {
+    var ua = navigator.userAgent || "";
+    var proxy = !!(window.TelegramWebviewProxy || window.TelegramWebviewProxyProto);
+    var uaTg = /Telegram/.test(ua);
+    var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var android = /Android/.test(ua);
+    var webview = (ios && !/Safari\//.test(ua)) || (android && /; wv\)/.test(ua));
+    return { level: proxy || uaTg ? "sure" : webview ? "maybe" : "no", ios: ios, android: android, proxy: proxy, uaTg: uaTg, webview: webview, ua: ua };
+  }
+  var inapp = detectInApp();
+  var INAPP_MSG = "회비현황 로그인은 브라우저에서 해 주세요. 한 번 로그인하면 30일 유지됩니다.";
+  function openBtns() {
+    var both = !inapp.ios && !inapp.android, h = "";
+    if (inapp.ios || both) h += '<button class="btn full" id="open-ios" type="button">Safari에서 열기</button>';
+    if (inapp.android || both) h += '<button class="btn full" id="open-and" type="button">브라우저에서 열기</button>';
+    return h;
+  }
+  function helpHtml() {
+    return '<p class="muted hint">열리지 않으면 오른쪽 위 ⋯ → Safari(브라우저)에서 열기</p>' +
+      '<button class="btn sub full" id="copy" type="button">주소 복사</button>';
+  }
+  function bindInApp() {
+    var i = box.querySelector("#open-ios"), a = box.querySelector("#open-and"), c = box.querySelector("#copy");
+    if (i) i.addEventListener("click", function () { location.href = "x-safari-" + location.href; });
+    if (a) a.addEventListener("click", function () { location.href = "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=https;end"; });
+    if (c) c.addEventListener("click", copyUrl);
+  }
+  function copyUrl() {
+    var url = location.origin + location.pathname, ok = function () { msg("주소를 복사했어요. 브라우저 주소창에 붙여 넣어 주세요.", "ok"); };
+    var fallback = function () {
+      var t = document.createElement("textarea"); t.value = url; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      var done = false; try { done = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(t);
+      done ? ok() : msg("복사하지 못했어요. 주소: " + url, "err");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback); else fallback();
+  }
+
   function viewLogin(err) {
     linkToken = null;
-    box.innerHTML = '<p>' + esc(INTRO) + '</p><button class="btn full" id="go" type="button">텔레그램으로 로그인</button><p class="msg ' + (err ? "err" : "") + '" role="status"></p>';
+    var m = '<p class="msg ' + (err ? "err" : "") + '" role="status"></p>';
+    if (inapp.level === "sure") {
+      box.innerHTML = '<p>' + esc(INAPP_MSG) + '</p><div class="inapp">' + openBtns() + helpHtml() + '</div>' + m;
+    } else if (inapp.level === "maybe") {
+      // 판단이 불확실하면 로그인 버튼과 보조 안내를 함께 보여 준다
+      box.innerHTML = '<p>' + esc(INTRO) + '</p><button class="btn full" id="go" type="button">텔레그램으로 로그인</button>' +
+        '<div class="inapp sub"><p class="muted hint">텔레그램 앱 안에서 열었다면 로그인이 진행되지 않아요. ' + esc(INAPP_MSG) + '</p>' + openBtns() + helpHtml() + '</div>' + m;
+    } else {
+      box.innerHTML = '<p>' + esc(INTRO) + '</p><button class="btn full" id="go" type="button">텔레그램으로 로그인</button>' + m;
+    }
     if (err) msg(err, "err");
-    box.querySelector("#go").addEventListener("click", start);
+    var go = box.querySelector("#go"); if (go) go.addEventListener("click", start);
+    bindInApp();
+  }
+
+  // 실기기 확인용: ?debug=1 일 때만 화면 하단에 감지 결과 표시
+  if (new URLSearchParams(location.search).get("debug") === "1") {
+    var dbg = document.createElement("p"); dbg.className = "dbg";
+    dbg.textContent = "inapp=" + inapp.level + " proxy=" + inapp.proxy + " uaTg=" + inapp.uaTg + " webview=" + inapp.webview +
+      " ios=" + inapp.ios + " android=" + inapp.android + " | " + inapp.ua;
+    document.body.appendChild(dbg);
   }
   // 서버 응답의 member 만 표시한다(별칭·성부). 브라우저에서 디코딩한 값은 쓰지 않는다.
   function viewOk(member) {

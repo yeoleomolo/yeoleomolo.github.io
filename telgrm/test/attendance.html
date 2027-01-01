@@ -114,7 +114,7 @@
   </section>
 
   <section class="card" id="sumCard" hidden>
-    <h2>파트장·단무장 취합 보기</h2>
+    <h2>출결 취합 보기</h2>
     <div id="filter" class="chips" role="group" aria-label="성부 필터" style="margin-bottom:10px"></div>
     <div id="summary"></div>
     <button class="btn sub full" id="copyBtn" type="button" style="margin-top:14px">텔레그램 공지용 복사</button>
@@ -183,16 +183,38 @@
   }
   function monthNum(ym) { return Number(String(ym || "").slice(5, 7)) || 0; }
   function placeOf(s) { return String((s && s.place) || cfg.defaultPlace || "").trim(); }
+  // 일정 제목(정기연습·집중연습·공연 등) — type이 없으면 label("42회차 · 정기연습")에서 꺼내 쓴다.
+  function typeOf(s) {
+    var t = String((s && s.type) || "").trim();
+    if (t) return t;
+    var m = /^\s*\d+\s*회차\s*[·ㆍ∙\-–—]\s*(.+?)\s*$/.exec(String((s && s.label) || ""));
+    return m ? m[1] : "";
+  }
+  function roundLabel(s) {
+    var r = s && s.round;
+    if (r != null && String(r).trim() !== "") return String(r) + "회차";
+    var lbl = String((s && s.label) || "").trim();
+    var t = typeOf(s);
+    if (t && lbl.slice(-t.length) === t) {
+      var rest = lbl.slice(0, lbl.length - t.length).replace(/[\s·ㆍ∙\-–—]+$/, "").trim();
+      if (rest) return rest;
+    }
+    return lbl || "연습";
+  }
   function sessionTitle(s) {
     var t = cfg.defaultTime || "";
+    var type = typeOf(s);
     var place = placeOf(s);
     var head = shortDate(s.date) + (t ? " " + t : "");
+    if (type) head += " · " + type;
     return place ? head + " · " + place : head;
   }
   function telegramTitle(s) {
     var t = cfg.defaultTime || "";
+    var type = typeOf(s);
     var place = placeOf(s);
     var head = shortDate(s.date) + (t ? " " + t : "");
+    if (type) head += " · " + type;
     return place ? head + ", " + place : head;
   }
 
@@ -345,9 +367,10 @@
     state.members = dm;
 
     var days = [6, 13, 20, 30];
+    var types = ["정기연습", "정기연습", "정기연습", "집중연습"];
     state.sessions = [];
     for (var i = 0; i < days.length; i++) {
-      state.sessions.push({ date: cfg.defaultMonth + "-" + pad2(days[i]), round: 42 + i, type: "", place: "", label: (42 + i) + "회차" });
+      state.sessions.push({ date: cfg.defaultMonth + "-" + pad2(days[i]), round: 42 + i, type: types[i], place: "", label: (42 + i) + "회차 · " + types[i] });
     }
 
     var find = function (part, alias) {
@@ -459,7 +482,7 @@
             (d.status === x[0] ? "true" : "false") + '"' + dis + ">" + esc(x[1]) + "</button>";
         }).join("");
         return '<div class="sess" data-date="' + esc(s.date) + '">' +
-          '<div class="sess-top"><span class="badge">' + esc(s.label || (s.round != null ? s.round + "회차" : "연습")) + "</span>" +
+          '<div class="sess-top"><span class="badge">' + esc(roundLabel(s)) + "</span>" +
           '<span class="sess-date">' + esc(title) + "</span></div>" +
           '<div class="tri" role="group" aria-label="' + esc(title) + ' 참석 여부">' + btns + "</div>" +
           '<input type="text" class="memo" data-date="' + esc(s.date) + '" maxlength="120" autocomplete="off" enterkeyhint="done" ' +

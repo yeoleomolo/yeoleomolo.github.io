@@ -1,4 +1,4 @@
-// 테스트 환경 공통 메뉴. 사용: <script src="assets/site-nav.js" data-current="notice|notes|letters|ideas|dues"></script>
+// 테스트 환경 공통 메뉴. 사용: <script src="assets/site-nav.js" data-current="notice|notes|letters|ideas|attendance|dues"></script>
 (function () {
   var s = document.currentScript;
   var cur = (s && s.getAttribute('data-current')) || '';
@@ -7,6 +7,7 @@
     ['notes', '연습노트', 'notes.html'],
     ['letters', '편지·영상', 'letters.html'],
     ['ideas', '공연의견', 'ideas.html'],
+    ['attendance', '출결조사', 'attendance.html'],
     ['dues', '회비현황 🔒', 'dues.html']
   ];
   var banner = document.createElement('div');

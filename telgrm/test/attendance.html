@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>출결 사전조사 · 여러모로 합창단 (테스트)</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#8a3b2e">
+<link rel="icon" type="image/png" href="../logo.png">
+<link rel="stylesheet" href="assets/site-nav.css">
+<style>
+  :root{--bg:#f7f3ec;--card:#fffdf9;--ink:#2b2622;--muted:#7a7068;--accent:#8a3b2e;--accent-soft:#f3e3dc;--line:#e6ddd1;
+    --ok:#1e7b33;--ok-bg:#e6f4ea;--no:#c5221f;--no-bg:#fce8e6;--mid:#8a5a00;--mid-bg:#fef7e0;--mid-line:#e0b341}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
+  .wrap{max-width:720px;margin:0 auto;padding:24px 18px 56px;padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  h1{font-size:24px;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+  .lead{margin:0 0 16px;color:var(--muted);font-size:15px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 18px;margin:0 0 14px}
+  h2{font-size:17px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;gap:8px;line-height:1.4}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;flex:none}
+  .hint{font-size:13px;color:var(--muted);margin:0 0 10px}
+  .hint:last-child{margin-bottom:0}
+  [hidden]{display:none !important}
+  .banner{border-radius:12px;padding:11px 14px;margin:0 0 14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+  .banner.warn{background:#fdf0d5;color:#6b4a12;border:1px solid #f0d9a8}
+  .banner.err{background:#fbe1d4;color:#7c2d12;border:1px solid #e2a58c}
+  .banner code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:rgba(0,0,0,.06);padding:1px 4px;border-radius:4px}
+  .linkbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 6px;font:inherit;font-size:13px;font-weight:800;color:var(--accent);background:none;border:0;text-decoration:underline;cursor:pointer}
+  .state{font-size:14px;color:var(--muted);margin:0 0 12px}
+  .monthbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+  .monthbar label{font-size:14px;font-weight:800;color:var(--ink)}
+  .monthbar select{flex:1 1 150px;max-width:260px}
+  select{width:100%;min-height:46px;padding:10px 12px;font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:#fff;border:1px solid #d9cfc2;border-radius:10px}
+  select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .lbl{display:block;font-size:14px;font-weight:800;margin:12px 0 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 14px;font:inherit;font-size:15px;font-weight:700;color:var(--muted);background:#fff;border:1px solid #d9cfc2;border-radius:999px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .chip .cnt{font-size:12px;font-weight:700;opacity:.7}
+  .me{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--accent-soft);color:#5c3a30;font-size:14px;line-height:1.55;overflow-wrap:anywhere;display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+  .me b{font-weight:800}
+  .sess{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;background:#fff}
+  .sess:last-child{margin-bottom:0}
+  .sess-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-bottom:10px}
+  .badge{font-size:12px;font-weight:800;line-height:1.6;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 9px;white-space:nowrap}
+  .sess-date{font-size:16px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+  .tri{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .tri-btn{min-height:52px;padding:0 4px;font:inherit;font-size:15px;font-weight:800;color:var(--muted);background:#fffdf9;border:1.5px solid #d9cfc2;border-radius:12px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  .tri-btn:disabled{opacity:.5;cursor:default}
+  .tri-btn[aria-pressed="true"][data-status="O"]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+  .tri-btn[aria-pressed="true"][data-status="X"]{background:var(--no-bg);border-color:var(--no);color:var(--no)}
+  .tri-btn[aria-pressed="true"][data-status="미정"]{background:var(--mid-bg);border-color:var(--mid-line);color:var(--mid)}
+  .memo{margin-top:8px;width:100%;min-height:44px;padding:9px 12px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #d9cfc2;border-radius:10px;-webkit-appearance:none;appearance:none}
+  .memo:disabled{background:#f4efe8;color:var(--muted)}
+  .memo:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .memo::placeholder{color:#a59a90;opacity:1}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 18px;font:inherit;font-size:17px;font-weight:800;color:#fff;background:var(--accent);border:0;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .btn.sub{color:var(--accent);background:var(--accent-soft)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn.full{width:100%}
+  .btn:active{opacity:.88}
+  .msg{font-size:14px;margin:10px 0 0;min-height:20px;overflow-wrap:anywhere}
+  .msg.ok{color:#2f6b4f}.msg.err{color:#b3261e}
+  .sum-day{border-top:1px dashed var(--line);padding:12px 0 4px}
+  .sum-day:first-child{border-top:0;padding-top:2px}
+  .sum-date{font-size:15px;font-weight:800;margin-bottom:4px;overflow-wrap:anywhere}
+  .sum-row{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-top:1px solid #f0e9df}
+  .sum-date + .sum-row{border-top:0}
+  .sum-part{flex:0 0 62px;font-size:13px;font-weight:800;color:var(--accent)}
+  .sum-names{flex:1 1 100px;font-size:14px;overflow-wrap:anywhere;min-width:0}
+  .sum-names.none{color:#a59a90}
+  .sum-count{flex:none;font-size:13px;font-weight:800;color:var(--ink);white-space:nowrap;text-align:right}
+  .sum-count .etc{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+  .copyout{width:100%;min-height:220px;margin-top:10px;padding:10px 12px;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:#fff;border:1px solid #d9cfc2;border-radius:10px;white-space:pre;resize:vertical}
+</style>
+</head>
+<body>
+<script src="assets/site-nav.js" data-current="attendance"></script>
+<div class="wrap">
+  <h1>출결 사전조사</h1>
+  <p class="lead">다음 달 연습에 나올 수 있는지 미리 알려 주세요. 로그인 없이 성부와 별칭만 고르면 돼요.</p>
+
+  <div id="banner" class="banner" hidden></div>
+  <p id="appState" class="state" role="status">불러오는 중…</p>
+
+  <div class="monthbar" id="monthbar" hidden>
+    <label for="month">조사 월</label>
+    <select id="month" aria-label="조사 월 선택"></select>
+  </div>
+
+  <section class="card" id="step1" hidden>
+    <h2><span class="num">1</span> 성부 · 별칭 선택</h2>
+    <div id="parts" class="chips" role="group" aria-label="성부 선택"></div>
+    <div id="memberRow" hidden>
+      <label class="lbl" for="member">별칭</label>
+      <select id="member" aria-label="별칭 선택"></select>
+    </div>
+    <p id="meLine" class="me" hidden></p>
+  </section>
+
+  <section class="card" id="step2" hidden>
+    <h2><span class="num">2</span> 연습일별 참석 여부</h2>
+    <p class="hint" id="step2hint">각 날짜의 참석 여부를 고르고 아래 저장하기를 눌러 주세요. 고른 버튼을 한 번 더 누르면 취소돼요.</p>
+    <div id="sessions"></div>
+  </section>
+
+  <section class="card" id="step3" hidden>
+    <h2><span class="num">3</span> 저장하기</h2>
+    <p class="hint" id="saveHint">고른 내용을 출결사전조사 시트로 보냅니다.</p>
+    <button class="btn full" id="saveBtn" type="button">저장하기</button>
+    <p class="msg" id="saveMsg" role="status"></p>
+  </section>
+
+  <section class="card" id="sumCard" hidden>
+    <h2>파트장·단무장 취합 보기</h2>
+    <div id="filter" class="chips" role="group" aria-label="성부 필터" style="margin-bottom:10px"></div>
+    <div id="summary"></div>
+    <button class="btn sub full" id="copyBtn" type="button" style="margin-top:14px">텔레그램 공지용 복사</button>
+    <p class="msg" id="copyMsg" role="status"></p>
+    <textarea id="copyOut" class="copyout" readonly hidden aria-label="텔레그램 공지용 텍스트"></textarea>
+  </section>
+</div>
+<script>
+(function () {
+  "use strict";
+  var STORE_KEY = "yeoleomolo.attendance";
+  var WD = ["일", "월", "화", "수", "목", "금", "토"];
+  var STATUS = ["O", "X", "미정"];
+
+  var cfg = null;
+  var state = {
+    month: "", months: [], members: [], sessions: [], responses: [], summary: {},
+    me: null, part: "", filter: "all", draft: {}, demo: false, loading: false, busy: false
+  };
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function closestEl(node, cls) {
+    while (node && node !== document) {
+      if (node.classList && node.classList.contains(cls)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  // ---- config ----
+  function normalizeCfg(c) {
+    c = c || {};
+    var ep = String(c.endpoint == null ? "" : c.endpoint).trim();
+    var parts = (c.parts && c.parts.length) ? c.parts.map(function (p) { return String(p); }) : ["소프라노", "알토", "테너", "베이스"];
+    return {
+      endpoint: /^https:\/\/[^\s]+$/.test(ep) ? ep : "",
+      defaultMonth: /^\d{4}-\d{2}$/.test(String(c.defaultMonth || "")) ? c.defaultMonth : "2027-01",
+      defaultTime: String(c.defaultTime == null ? "" : c.defaultTime).trim(),
+      defaultPlace: String(c.defaultPlace == null ? "" : c.defaultPlace).trim(),
+      parts: parts
+    };
+  }
+
+  // ---- 날짜 표기 ----
+  function dateParts(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
+  }
+  function weekdayOf(iso) {
+    var p = dateParts(iso);
+    return p ? WD[new Date(p.y, p.m - 1, p.d).getDay()] : "";
+  }
+  function shortDate(iso) {
+    var p = dateParts(iso);
+    return p ? (p.m + "." + p.d + "(" + weekdayOf(iso) + ")") : String(iso || "");
+  }
+  function monthLabel(ym) {
+    var p = /^(\d{4})-(\d{2})$/.exec(ym || "");
+    return p ? (p[1] + "년 " + Number(p[2]) + "월") : String(ym || "");
+  }
+  function monthNum(ym) { return Number(String(ym || "").slice(5, 7)) || 0; }
+  function placeOf(s) { return String((s && s.place) || cfg.defaultPlace || "").trim(); }
+  function sessionTitle(s) {
+    var t = cfg.defaultTime || "";
+    var place = placeOf(s);
+    var head = shortDate(s.date) + (t ? " " + t : "");
+    return place ? head + " · " + place : head;
+  }
+  function telegramTitle(s) {
+    var t = cfg.defaultTime || "";
+    var place = placeOf(s);
+    var head = shortDate(s.date) + (t ? " " + t : "");
+    return place ? head + ", " + place : head;
+  }
+
+  // ---- localStorage (성부 · 단원ID · 월만 저장, 이름·연락처 없음) ----
+  function loadStore() {
+    try {
+      var v = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      return (v && typeof v === "object") ? v : null;
+    } catch (e) { return null; }
+  }
+  function saveStore() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        part: state.part || "",
+        memberId: state.me ? state.me.id : "",
+        month: state.month || ""
+      }));
+    } catch (e) {}
+  }
+
+  // ---- 화면 상태 ----
+  function setState(text) {
+    var s = el("appState");
+    s.textContent = text || "";
+    s.hidden = !text;
+  }
+  function showBanner(html, cls) {
+    var b = el("banner");
+    if (!html) { b.hidden = true; b.innerHTML = ""; return; }
+    b.className = "banner " + (cls || "");
+    b.innerHTML = html;
+    b.hidden = false;
+  }
+  function fatal(text) {
+    showBanner(esc(text) + ' <button type="button" class="linkbtn" id="retryBtn">다시 시도</button>', "err");
+    var r = el("retryBtn");
+    if (r) r.onclick = function () {
+      if (state.demo) { boot(); return; }
+      loadMonth(state.month || cfg.defaultMonth, loadStore());
+    };
+  }
+  function msg2(text, cls) { var m = el("saveMsg"); m.textContent = text || ""; m.className = "msg " + (cls || ""); }
+  function msg3(text, cls) { var m = el("copyMsg"); m.textContent = text || ""; m.className = "msg " + (cls || ""); }
+
+  // ---- 부트 ----
+  function boot() {
+    fetch("../../data/attendance.json", { cache: "no-cache" })
+      .then(function (r) { return r.json(); })
+      .then(function (c) {
+        cfg = normalizeCfg(c);
+        var saved = loadStore();
+        var month = (saved && /^\d{4}-\d{2}$/.test(saved.month || "")) ? saved.month : cfg.defaultMonth;
+        state.month = month;
+        state.months = [cfg.defaultMonth];
+        fillMonths(month);
+        el("monthbar").hidden = false;
+        // 실제 서버 연동 시에는 빈 값으로 요청해 서버의 월말(20일) 자동 전환 기본값을 따른다.
+        loadMonth(cfg.endpoint ? "" : month, saved);
+      })
+      .catch(function () {
+        setState("");
+        fatal("설정을 불러오지 못했어요. 잠시 후 페이지를 다시 열어 주세요.");
+      });
+  }
+
+  function fillMonths(selected) {
+    var sel = el("month");
+    sel.innerHTML = state.months.map(function (m) {
+      return '<option value="' + esc(m) + '"' + (m === selected ? " selected" : "") + ">" + esc(monthLabel(m)) + "</option>";
+    }).join("");
+    if (selected) sel.value = selected;
+  }
+
+  function loadMonth(month, saved) {
+    if (!cfg.endpoint) { startDemo(saved); return; }
+    if (state.loading) return;
+    state.loading = true;
+    state.demo = false;
+    showBanner("", "");
+    el("step1").hidden = true; el("step2").hidden = true; el("step3").hidden = true; el("sumCard").hidden = true;
+    el("monthbar").hidden = true;
+    setState("불러오는 중…");
+    var url = cfg.endpoint + (cfg.endpoint.indexOf("?") >= 0 ? "&" : "?") + "action=init" + (month ? "&month=" + encodeURIComponent(month) : "");
+    fetch(url, { cache: "no-cache", redirect: "follow" })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        state.loading = false;
+        if (!r || r.ok === false) {
+          setState("");
+          fatal((r && r.error) || "명단·일정을 불러오지 못했어요.");
+          return;
+        }
+        applyInit(r, month, saved);
+      })
+      .catch(function () {
+        state.loading = false;
+        setState("");
+        fatal("연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.");
+      });
+  }
+
+  function applyInit(r, month, saved) {
+    state.month = r.month || month;
+    state.months = (r.availableMonths && r.availableMonths.length) ? r.availableMonths.slice() : [state.month];
+    if (state.months.indexOf(state.month) < 0) state.months.push(state.month);
+    state.months.sort();
+    state.members = (r.members || []).map(function (m) {
+      return { id: String(m.id || ""), part: String(m.part || ""), alias: String(m.alias || "") };
+    }).filter(function (m) { return m.id; });
+    state.sessions = (r.sessions || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    state.responses = r.responses || [];
+    state.summary = r.summary || {};
+
+    fillMonths(state.month);
+    el("monthbar").hidden = false;
+
+    // 저장해 둔 선택 복원 (재적 명단에 있을 때만)
+    state.me = null;
+    state.part = "";
+    if (saved && saved.part && cfg.parts.indexOf(saved.part) >= 0) state.part = saved.part;
+    if (saved && saved.memberId) {
+      for (var i = 0; i < state.members.length; i++) {
+        if (state.members[i].id === saved.memberId) { state.me = state.members[i]; state.part = state.me.part; break; }
+      }
+    }
+    if (state.filter === "mine" && !state.me) state.filter = "all";
+    rebuildDraft();
+    renderAll();
+  }
+
+  // ---- 미리보기 (endpoint 비었을 때) ----
+  function startDemo(saved) {
+    state.demo = true;
+    state.month = cfg.defaultMonth;
+    state.months = [cfg.defaultMonth];
+    fillMonths(cfg.defaultMonth);
+    el("monthbar").hidden = false;
+
+    var dm = [];
+    var names = {
+      "소프라노": ["예시소1", "예시소2", "예시소3"],
+      "알토": ["예시알1", "예시알2"],
+      "테너": ["예시테1", "예시테2", "예시테3", "예시테4"],
+      "베이스": ["예시베1"]
+    };
+    var n = 0;
+    cfg.parts.forEach(function (p) {
+      (names[p] || ["예시1"]).forEach(function (a) { n++; dm.push({ id: "D" + pad2(n), part: p, alias: a }); });
+    });
+    state.members = dm;
+
+    var days = [6, 13, 20, 30];
+    state.sessions = [];
+    for (var i = 0; i < days.length; i++) {
+      state.sessions.push({ date: cfg.defaultMonth + "-" + pad2(days[i]), round: 42 + i, type: "", place: "", label: (42 + i) + "회차" });
+    }
+
+    var find = function (part, alias) {
+      for (var k = 0; k < dm.length; k++) if (dm[k].part === part && dm[k].alias === alias) return dm[k];
+      return null;
+    };
+    state.responses = [];
+    var add = function (part, alias, di, status, memo) {
+      var m = find(part, alias);
+      if (!m || !state.sessions[di]) return;
+      state.responses.push({ date: state.sessions[di].date, memberId: m.id, part: part, alias: alias, status: status, memo: memo || "", updatedAt: "" });
+    };
+    add("소프라노", "예시소1", 0, "O", "");
+    add("소프라노", "예시소2", 0, "O", "");
+    add("알토", "예시알1", 0, "X", "");
+    add("테너", "예시테1", 0, "O", "10분 늦참");
+    add("테너", "예시테2", 0, "O", "");
+    add("테너", "예시테3", 0, "미정", "");
+    add("베이스", "예시베1", 0, "O", "");
+    add("소프라노", "예시소3", 1, "O", "");
+    add("테너", "예시테4", 1, "O", "");
+    state.summary = buildSummaryLocal(state.sessions, state.responses);
+
+    state.me = null; state.part = "";
+    if (saved && saved.memberId) {
+      for (var j = 0; j < state.members.length; j++) {
+        if (state.members[j].id === saved.memberId) { state.me = state.members[j]; state.part = state.me.part; break; }
+      }
+    }
+    if (state.filter === "mine" && !state.me) state.filter = "all";
+
+    showBanner("🔌 <b>관리자 연결 대기 중</b> — 지금은 예시 명단으로 화면과 복사 미리보기만 보여요. Apps Script 웹 앱 주소를 <code>data/attendance.json</code>의 <code>endpoint</code>에 넣으면 실제 명단·일정으로 저장돼요.", "warn");
+    rebuildDraft();
+    renderAll();
+  }
+
+  // ---- 렌더 ----
+  function renderAll() {
+    setState("");
+    el("step1").hidden = false;
+    el("step2").hidden = false;
+    el("step3").hidden = false;
+    el("sumCard").hidden = false;
+    renderStep1();
+    renderStep2();
+    renderSummary();
+  }
+
+  function renderStep1() {
+    var counts = {};
+    state.members.forEach(function (m) { counts[m.part] = (counts[m.part] || 0) + 1; });
+    el("parts").innerHTML = cfg.parts.map(function (p) {
+      return '<button type="button" class="chip" data-part="' + esc(p) + '" aria-pressed="' + (state.part === p ? "true" : "false") + '">' +
+        esc(p) + '<span class="cnt">' + esc(counts[p] || 0) + "</span></button>";
+    }).join("");
+
+    var row = el("memberRow");
+    if (state.part) {
+      var list = state.members.filter(function (m) { return m.part === state.part; });
+      el("member").innerHTML = '<option value="">별칭을 선택해 주세요</option>' + list.map(function (m) {
+        return '<option value="' + esc(m.id) + '"' + (state.me && state.me.id === m.id ? " selected" : "") + ">" + esc(m.alias || m.id) + "</option>";
+      }).join("");
+      row.hidden = false;
+    } else {
+      el("member").innerHTML = "";
+      row.hidden = true;
+    }
+
+    var me = el("meLine");
+    if (state.me) {
+      var name = state.me.alias || state.me.id;
+      me.innerHTML = "✅ <b>" + esc(state.me.part) + " · " + esc(name) + "</b> 님으로 입력합니다." +
+        ' <button type="button" class="linkbtn" id="clearMe">선택 해제</button>';
+      me.hidden = false;
+      var c = el("clearMe");
+      if (c) c.onclick = function () {
+        state.me = null;
+        saveStore();
+        rebuildDraft();
+        renderAll();
+      };
+    } else {
+      me.innerHTML = "";
+      me.hidden = true;
+    }
+  }
+
+  function rebuildDraft() {
+    state.draft = {};
+    if (!state.me) return;
+    state.responses.forEach(function (r) {
+      if (!r || r.memberId !== state.me.id || !r.date) return;
+      state.draft[r.date] = { status: STATUS.indexOf(r.status) >= 0 ? r.status : "", memo: String(r.memo || "") };
+    });
+  }
+
+  function renderStep2() {
+    var box = el("sessions");
+    var has = state.sessions.length > 0;
+    var dis = state.me ? "" : " disabled";
+    if (!has) {
+      box.innerHTML = '<p class="hint">이 달에는 등록된 연습 일정이 없어요.</p>';
+    } else {
+      box.innerHTML = state.sessions.map(function (s) {
+        var d = state.draft[s.date] || { status: "", memo: "" };
+        var title = sessionTitle(s);
+        var btns = [["O", "참석(O)"], ["X", "불참(X)"], ["미정", "미정"]].map(function (x) {
+          return '<button type="button" class="tri-btn" data-date="' + esc(s.date) + '" data-status="' + esc(x[0]) + '" aria-pressed="' +
+            (d.status === x[0] ? "true" : "false") + '"' + dis + ">" + esc(x[1]) + "</button>";
+        }).join("");
+        return '<div class="sess" data-date="' + esc(s.date) + '">' +
+          '<div class="sess-top"><span class="badge">' + esc(s.label || (s.round != null ? s.round + "회차" : "연습")) + "</span>" +
+          '<span class="sess-date">' + esc(title) + "</span></div>" +
+          '<div class="tri" role="group" aria-label="' + esc(title) + ' 참석 여부">' + btns + "</div>" +
+          '<input type="text" class="memo" data-date="' + esc(s.date) + '" maxlength="120" autocomplete="off" enterkeyhint="done" ' +
+          'placeholder="메모 (선택) — 늦참·조퇴·사유 등" aria-label="' + esc(title) + ' 메모" value="' + esc(d.memo) + '"' + dis + ">" +
+          "</div>";
+      }).join("");
+    }
+    el("step2hint").textContent = state.me
+      ? "각 날짜의 참석 여부를 고르고 아래 저장하기를 눌러 주세요. 고른 버튼을 한 번 더 누르면 취소돼요."
+      : "먼저 1단계에서 성부와 별칭을 골라 주세요. 일정은 미리 볼 수 있어요.";
+
+    var hint3 = el("saveHint");
+    if (state.me) {
+      hint3.textContent = "‘" + state.me.part + " · " + (state.me.alias || state.me.id) + "’ 님의 응답으로 출결사전조사 시트에 저장돼요.";
+    } else {
+      hint3.textContent = "1단계에서 성부와 별칭을 먼저 골라 주세요.";
+    }
+    el("saveBtn").disabled = !state.me || !has || state.busy;
+  }
+
+  function buildSummaryLocal(sessions, responses) {
+    var order = {};
+    state.members.forEach(function (m, i) { order[m.id] = i; });
+    var out = {};
+    sessions.forEach(function (s) {
+      var o = {};
+      cfg.parts.forEach(function (p) { o[p] = { present: [], presentCount: 0, absentCount: 0, undecidedCount: 0 }; });
+      out[s.date] = o;
+    });
+    responses.slice().sort(function (a, b) {
+      var oa = order[a.memberId] == null ? 999 : order[a.memberId];
+      var ob = order[b.memberId] == null ? 999 : order[b.memberId];
+      return oa - ob;
+    }).forEach(function (r) {
+      var day = out[r.date];
+      if (!day) { day = {}; out[r.date] = day; }
+      if (!day[r.part]) day[r.part] = { present: [], presentCount: 0, absentCount: 0, undecidedCount: 0 };
+      if (r.status === "O") { day[r.part].present.push(r.alias || r.memberId); day[r.part].presentCount++; }
+      else if (r.status === "X") day[r.part].absentCount++;
+      else if (r.status === "미정") day[r.part].undecidedCount++;
+    });
+    return out;
+  }
+
+  function renderSummary() {
+    var chips = '<button type="button" class="chip" data-filter="all" aria-pressed="' + (state.filter === "all" ? "true" : "false") + '">전체</button>';
+    if (state.me) {
+      chips += '<button type="button" class="chip" data-filter="mine" aria-pressed="' + (state.filter === "mine" ? "true" : "false") + '">내 성부 · ' + esc(state.me.part) + "</button>";
+    }
+    el("filter").innerHTML = chips;
+
+    var parts = (state.me && state.filter === "mine") ? [state.me.part] : cfg.parts.slice();
+    var html = "";
+    if (!state.sessions.length) {
+      html = '<p class="hint">이 달에는 등록된 연습 일정이 없어요.</p>';
+    }
+    state.sessions.forEach(function (s) {
+      var day = state.summary[s.date] || {};
+      var rows = parts.map(function (p) {
+        var sm = day[p] || { present: [], absentCount: 0, undecidedCount: 0 };
+        var names = sm.present || [];
+        var etc = [];
+        if (sm.absentCount) etc.push("불참 " + sm.absentCount);
+        if (sm.undecidedCount) etc.push("미정 " + sm.undecidedCount);
+        return '<div class="sum-row">' +
+          '<span class="sum-part">' + esc(p) + "</span>" +
+          '<span class="sum-names' + (names.length ? "" : " none") + '">' + esc(names.length ? names.join(", ") : "-") + "</span>" +
+          '<span class="sum-count">' + esc(names.length) + "명" + (etc.length ? '<span class="etc">' + esc(etc.join(" · ")) + "</span>" : "") + "</span>" +
+          "</div>";
+      }).join("");
+      html += '<div class="sum-day"><div class="sum-date">' + esc(sessionTitle(s)) + "</div>" + rows + "</div>";
+    });
+    el("summary").innerHTML = html;
+  }
+
+  // ---- 텔레그램 공지용 텍스트 ----
+  function buildCopyText() {
+    var blocks = [];
+    state.sessions.forEach(function (s) {
+      var day = state.summary[s.date] || {};
+      var lines = ["📌 " + telegramTitle(s)];
+      cfg.parts.forEach(function (p) {
+        var sm = day[p] || { present: [] };
+        var names = sm.present || [];
+        lines.push("■" + p + ": " + (names.length ? names.join(", ") : "-") + " (" + names.length + "명)");
+      });
+      blocks.push(lines.join("\n"));
+    });
+    var head = "#출석부\n<여러모로합창단 " + monthNum(state.month) + "월>";
+    return head + (blocks.length ? "\n\n" + blocks.join("\n\n") : "");
+  }
+
+  function copyText(text) {
+    var ta = el("copyOut");
+    ta.hidden = true;
+    var done = function () { msg3("복사했어요. 텔레그램 공지에 붙여 넣으세요.", "ok"); };
+    var fallback = function () {
+      ta.value = text;
+      ta.hidden = false;
+      try { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); } catch (e) {}
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      if (ok) { msg3("복사했어요. 텔레그램 공지에 붙여 넣으세요.", "ok"); }
+      else { msg3("자동 복사가 안 됐어요. 아래 글을 길게 눌러 전체 선택해 복사해 주세요.", "err"); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  // ---- 저장 ----
+  function doSave() {
+    if (state.busy) return;
+    if (!state.me) { msg2("먼저 1단계에서 성부와 별칭을 선택해 주세요.", "err"); return; }
+    if (!state.sessions.length) return;
+    var entries = state.sessions.map(function (s) {
+      var d = state.draft[s.date] || {};
+      return { date: s.date, round: s.round, status: d.status || "", memo: String(d.memo || "").trim().slice(0, 120) };
+    });
+    if (state.demo) {
+      msg2("미리보기라 실제로 저장되지 않아요. Apps Script 주소를 연결하면 시트에 저장돼요.", "err");
+      return;
+    }
+    state.busy = true;
+    el("saveBtn").disabled = true;
+    msg2("저장 중…", "");
+    fetch(cfg.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      redirect: "follow",
+      body: JSON.stringify({ action: "save", month: state.month, memberId: state.me.id, actor: "self", entries: entries })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        state.busy = false;
+        if (!r || r.ok === false) {
+          el("saveBtn").disabled = false;
+          msg2((r && r.error) || "저장하지 못했어요. 잠시 후 다시 시도해 주세요.", "err");
+          return;
+        }
+        if (r.responses) state.responses = r.responses;
+        if (r.summary) state.summary = r.summary;
+        rebuildDraft();
+        renderStep1();
+        renderStep2();
+        renderSummary();
+        var now = new Date();
+        var t = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
+        if (!r.savedCount && r.deletedCount) msg2("선택을 취소했어요.", "ok");
+        else msg2("✅ " + (r.savedCount || 0) + "개 저장했어요. (" + t + ")", "ok");
+      })
+      .catch(function () {
+        state.busy = false;
+        el("saveBtn").disabled = false;
+        msg2("네트워크 오류로 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.", "err");
+      });
+  }
+
+  // ---- 이벤트 ----
+  el("month").addEventListener("change", function () {
+    var m = this.value;
+    if (!m || m === state.month) return;
+    state.month = m;
+    saveStore();
+    if (state.demo) return;
+    loadMonth(m, { part: state.part, memberId: state.me ? state.me.id : "", month: m });
+  });
+
+  el("parts").addEventListener("click", function (ev) {
+    var b = closestEl(ev.target, "chip");
+    if (!b) return;
+    var p = b.getAttribute("data-part");
+    if (!p) return;
+    if (state.part === p) return;
+    state.part = p;
+    if (state.me && state.me.part !== p) state.me = null;
+    saveStore();
+    rebuildDraft();
+    renderAll();
+  });
+
+  el("member").addEventListener("change", function () {
+    var id = this.value;
+    var found = null;
+    for (var i = 0; i < state.members.length; i++) if (state.members[i].id === id) { found = state.members[i]; break; }
+    state.me = found;
+    if (found) state.part = found.part;
+    saveStore();
+    rebuildDraft();
+    renderAll();
+    if (found) { try { el("step2").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }
+  });
+
+  el("sessions").addEventListener("click", function (ev) {
+    var b = closestEl(ev.target, "tri-btn");
+    if (!b || b.disabled) return;
+    if (!state.me) { msg2("먼저 1단계에서 성부와 별칭을 선택해 주세요.", "err"); return; }
+    var date = b.getAttribute("data-date");
+    var st = b.getAttribute("data-status");
+    var d = state.draft[date] || (state.draft[date] = { status: "", memo: "" });
+    d.status = (d.status === st) ? "" : st;
+    var card = closestEl(b, "sess");
+    if (card) {
+      var btns = card.querySelectorAll(".tri-btn");
+      for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-status") === d.status ? "true" : "false");
+    }
+    msg2("", "");
+  });
+
+  el("sessions").addEventListener("input", function (ev) {
+    var t = ev.target;
+    if (!t || !t.classList || !t.classList.contains("memo")) return;
+    var date = t.getAttribute("data-date");
+    var d = state.draft[date] || (state.draft[date] = { status: "", memo: "" });
+    d.memo = t.value;
+    msg2("", "");
+  });
+
+  el("saveBtn").addEventListener("click", doSave);
+
+  el("filter").addEventListener("click", function (ev) {
+    var b = closestEl(ev.target, "chip");
+    if (!b) return;
+    var f = b.getAttribute("data-filter");
+    if (!f || f === state.filter) return;
+    if (f === "mine" && !state.me) return;
+    state.filter = f;
+    renderSummary();
+  });
+
+  el("copyBtn").addEventListener("click", function () {
+    copyText(buildCopyText());
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>
